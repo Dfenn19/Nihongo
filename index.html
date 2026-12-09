@@ -18,7 +18,7 @@
    COLOUR white paper, sumi ink, shu vermilion for marks, ai indigo for actions; night = indigo ink
    TYPE Zen Kaku Gothic New throughout, 900 for the big Japanese
    LAYOUT laptop/unfolded: card left, notes panel right; phone: title, tabs, card, notes below */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121426);--ink:light-dark(#1b1b22,#ecebf4);--mute:light-dark(#62616d,#a3a2b8);--line:light-dark(#e4e2ea,#2a2d48);--panel:light-dark(#f6f5f9,#1a1d35);--shu:light-dark(#d8392a,#ff6a55);--shu-soft:light-dark(#fde9e5,#3a1f27);--ai:light-dark(#2742a8,#8ea6ff);--ai-soft:light-dark(#e8ecfb,#1f2852);--ok:light-dark(#1f7a4d,#5fd39a)}
+:root{color-scheme:light dark;--c1:light-dark(#3d5ccc,#7088e6);--c2:light-dark(#d8392a,#e8553f);--bg:light-dark(#ffffff,#121426);--ink:light-dark(#1b1b22,#ecebf4);--mute:light-dark(#62616d,#a3a2b8);--line:light-dark(#e4e2ea,#2a2d48);--panel:light-dark(#f6f5f9,#1a1d35);--shu:light-dark(#d8392a,#ff6a55);--shu-soft:light-dark(#fde9e5,#3a1f27);--ai:light-dark(#2742a8,#8ea6ff);--ai-soft:light-dark(#e8ecfb,#1f2852);--ok:light-dark(#1f7a4d,#5fd39a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -57,6 +57,7 @@ rt{font-size:.5em;font-weight:500;color:var(--mute)}
     <button role="tab" data-m="w">N5 words<span class="n" id="n-w"></span></button>
     <button role="tab" data-m="k">N5 kanji<span class="n" id="n-k"></span></button>
     <button role="tab" data-m="test">N5 test</button>
+    <button role="tab" data-m="progress">Progress</button>
     <button role="tab" data-m="notes">Grammar notes</button>
     <button role="tab" data-m="settings">Settings</button>
   </nav>
@@ -163,6 +164,41 @@ details.fold>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 .bt{position:relative;height:12px;border-radius:6px;background:var(--line);overflow:visible;margin-top:4px}
 .bt i{position:absolute;inset:0 auto 0 0;background:var(--ai);border-radius:6px}
 .bt em{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--shu);border-radius:2px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(6.8em,1fr));gap:10px;margin:4px 0 6px}
+.tile{background:var(--panel);border-radius:14px;padding:12px 14px}
+.side .tile{background:var(--bg)}
+.tile b{display:block;font-size:clamp(26px,4vw,34px);line-height:1.1;font-weight:900;font-variant-numeric:tabular-nums}
+.tile span{font-size:14px;color:var(--mute)}
+.tiles.sm .tile b{font-size:24px}
+.cal{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;max-width:520px}
+.cal i,.legend i{display:block;aspect-ratio:1;border-radius:3px;background:var(--line)}
+.legend{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.legend i{display:inline-block;width:13px}
+.c1{background:color-mix(in srgb,var(--c1) 30%,var(--bg))!important}.c2{background:color-mix(in srgb,var(--c1) 55%,var(--bg))!important}.c3{background:color-mix(in srgb,var(--c1) 78%,var(--bg))!important}.c4{background:var(--c1)!important}
+.legend i.k1{background:var(--c1);border-radius:50%}.legend i.k2{background:var(--c2);border-radius:50%}
+.acc{display:grid;gap:8px}
+.accr{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.2em;gap:10px;align-items:end}
+.al{font-size:15px;align-self:center}
+.accr b{text-align:right;font-variant-numeric:tabular-nums;align-self:center}
+.spark{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;height:38px;align-items:end;border-bottom:1px solid var(--line)}
+.spark i{display:block;background:var(--c1);border-radius:4px 4px 0 0}
+.due{display:grid;gap:6px}
+.duer{display:grid;grid-template-columns:6em minmax(0,1fr) 2.5em;gap:10px;align-items:center;font-size:15px}
+.duer b{text-align:right;font-variant-numeric:tabular-nums}
+.duer .bt{margin:0}.duer .bt i{background:var(--c1)}
+.weak{padding-left:1.4em;margin:10px 0;display:grid;gap:8px}
+.weak li{line-height:1.4}.weak small{display:block;color:var(--mute);font-size:13px}
+.weak .chip{font-size:12px;padding:1px 8px}
+.trend{min-height:200px;margin:6px 0}
+.trend .grid{stroke:var(--line)}.trend .pass{stroke:var(--shu);stroke-dasharray:5 4;opacity:.7}
+.trend path{fill:none;stroke-width:2}.trend path.s1{stroke:var(--c1)}.trend path.s2{stroke:var(--c2)}
+.trend circle{stroke:var(--panel);stroke-width:2}.trend circle.s1{fill:var(--c1)}.trend circle.s2{fill:var(--c2)}
+.trend .ax{font-size:13px;fill:var(--mute)}
+.qcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14em),1fr));gap:10px;margin-top:14px}
+.qcard{text-align:left;border:1.5px solid var(--line);background:var(--bg);border-radius:14px;padding:14px 16px;min-height:88px}
+.qcard:hover{border-color:var(--ai)}
+.qcard b{display:block;font-size:19px}.qcard span{color:var(--mute);font-size:14px}
+.dots{display:flex;gap:5px;margin:-4px 0 14px}.dots i{width:22px;height:5px;border-radius:3px;background:var(--line)}.dots i.d{background:var(--ai)}.dots i.on{background:var(--shu)}
+button.opt{background:var(--bg);text-align:left;width:100%}
 </style>
 
 <script src="core.js"></script>
@@ -185,7 +221,7 @@ let dict = null, tts = null, jaVoice = null, store = null, syncNote = "Saved on 
 
 // ---------- storage ----------
 function loadLocal(){ try { const j = JSON.parse(localStorage.getItem("jp-practice") || "null"); if (j) S = merge(j); } catch(e){} }
-function merge(j){ const set = Object.assign({...DEF}, j.set||{}); if (!set.v2) { set.v2 = 1; if (set.lesson === 33) set.lesson = 35; } return {srs:Object.assign({g:{},v:{},p:{},d:{},w:{},k:{}}, j.srs||{}), set, day:j.day||{n:0}, mock:j.mock||[], ts:j.ts||0}; }
+function merge(j){ const set = Object.assign({...DEF}, j.set||{}); if (!set.v2) { set.v2 = 1; if (set.lesson === 33) set.lesson = 35; } return {srs:Object.assign({g:{},v:{},p:{},d:{},w:{},k:{}}, j.srs||{}), set, day:j.day||{n:0}, mock:j.mock||[], log:j.log||{}, quiz:j.quiz||[], ts:j.ts||0}; }
 const dirty = new Set(); let saveT = null, writing = Promise.resolve();
 function save(kinds){
   S.ts = Date.now();
@@ -198,7 +234,7 @@ function flush(){
   const ks = [...dirty]; dirty.clear();
   writing = writing.then(async () => {
     for (const k of ks) {
-      const body = k === "meta" ? {set:S.set, day:S.day, mock:S.mock, ts:S.ts} : {c:S.srs[k], ts:S.ts};
+      const body = k === "meta" ? {set:S.set, day:S.day, mock:S.mock, log:S.log, quiz:S.quiz, ts:S.ts} : {c:S.srs[k], ts:S.ts};
       try { await store.doc(k).set(body); syncNote = "Synced to your account"; }
       catch(e){ syncNote = e && e.code === "quota_exceeded" ? "Sync storage is full: saved on this device only" : "Couldn't sync: saved on this device"; }
     }
@@ -218,7 +254,7 @@ async function connectStore(){
     store = col;
     if (meta && (meta.ts||0) > S.ts) {
       const srs = {}; ALLK.forEach((k,i) => srs[k] = snaps[i+1].data()?.c || {});
-      S = merge({set:meta.set, day:meta.day, mock:meta.mock, ts:meta.ts, srs});
+      S = merge({set:meta.set, day:meta.day, mock:meta.mock, log:meta.log, quiz:meta.quiz, ts:meta.ts, srs});
       try { localStorage.setItem("jp-practice", JSON.stringify(S)); } catch(e){}
       syncNote = "Synced from your account"; applySettings(); startMode(mode);
     } else { syncNote = "Synced to your account"; if (S.ts) save(); }
@@ -290,6 +326,7 @@ function startMode(m){
   $("#main").classList.toggle("two", m !== "notes" && m !== "settings");
   if (m === "notes") return renderNotes();
   if (m === "test") return renderTestIntro();
+  if (m === "progress") return renderProgress();
   if (m === "settings") return renderSettings();
   queue = buildQueue(m === "today" ? ALLK : [m]);
   next();
@@ -371,6 +408,7 @@ function gradeIt(g){
   const kind = cur.kind, t = rollDay(), was = S.srs[kind][cur.k];
   if (!was) S.day[kind]++;
   S.srs[kind][cur.k] = JP.grade(was, g, t);
+  logReview(kind, g !== "again");
   if (g === "again") queue.splice(Math.min(3, queue.length), 0, cur.k);
   done++; save([kind, "meta"]); next();
 }
@@ -445,7 +483,7 @@ function renderSettings(){
   const bind = (id, key, num) => $(id).onchange = e => { s[key] = e.target.type === "checkbox" ? e.target.checked : num ? Math.max(0, +e.target.value||0) : e.target.value; save(["meta"]); renderStats(); };
   bind("#s-lesson","lesson",1); bind("#s-newg","newg",1); bind("#s-newv","newv",1); bind("#s-newp","newp",1); bind("#s-newd","newd",1); bind("#s-neww","neww",1); bind("#s-newk","newk",1); bind("#s-furi","furi"); bind("#s-auto","autoplay"); bind("#s-slow","slow");
   wireBackup();
-  $("#reset").onclick = () => { $("#rc").innerHTML = ` <button class="btn" id="rc2" style="background:var(--shu);border-color:var(--shu)">Yes, clear everything</button>`; $("#rc2").onclick = () => { S.srs = {g:{},v:{},p:{},d:{},w:{},k:{}}; S.day = {n:0}; S.mock = []; save(); done = 0; startMode("today"); }; };
+  $("#reset").onclick = () => { $("#rc").innerHTML = ` <button class="btn" id="rc2" style="background:var(--shu);border-color:var(--shu)">Yes, clear everything</button>`; $("#rc2").onclick = () => { S.srs = {g:{},v:{},p:{},d:{},w:{},k:{}}; S.day = {n:0}; S.mock = []; S.log = {}; S.quiz = []; save(); done = 0; startMode("today"); }; };
 }
 // ---------- N5 mock test ----------
 const pick = (a, n) => shuffle(a.slice()).slice(0, n);
@@ -479,33 +517,35 @@ function particleQs(){
   return out;
 }
 function mcq(sec, type, prompt, correct, wrong, extra){ const opts = shuffle([correct, ...wrong.slice(0,3)]); return Object.assign({sec, type, prompt, opts, ans: opts.indexOf(correct)}, extra||{}); }
-function buildMock(){
-  const qs = [];
+function buildMock(c){
+  c = Object.assign({kr:7, or:5, me:6, pa:9, st:4, rd:2, lm:6, rs:6}, c || {});
+  const qs = []; let kn = 0, sn = 0;
   const kw = shuffle(N5.kanji.flatMap(k => k[3].map(e => e[0])).filter(w => /\[/.test(w)));
-  kw.slice(0, 7).forEach(w => { const r = JP.toHira(JP.kana(w)); const v = variants(r); if (v.length < 3) return; qs.push(mcq("lk","漢字読み · kanji reading", `<span class="qbig"><u>${esc(JP.plain(w))}</u></span>`, r, v)); });
+  kw.slice(0, c.kr + 6).forEach(w => { if (kn >= c.kr) return; const r = JP.toHira(JP.kana(w)); const v = variants(r); if (v.length < 3) return; kn++; qs.push(mcq("lk","漢字読み · kanji reading", `<span class="qbig"><u>${esc(JP.plain(w))}</u></span>`, r, v)); });
   const allK = N5.kanji.map(k => k[0]);
-  shuffle(N5.words.filter(w => /\[/.test(w[0]))).slice(0, 5).forEach(w => {
+  shuffle(N5.words.filter(w => /\[/.test(w[0]))).slice(0, c.or).forEach(w => {
     const pl = JP.plain(w[0]); const ks = [...pl].map((c,i)=>[c,i]).filter(([c]) => /[一-鿿]/.test(c)); const wr = new Set();
     for (let n=0; n<30 && wr.size<3; n++) { const [, i] = ks[Math.floor(Math.random()*ks.length)]; const alt = pl.slice(0,i) + allK[Math.floor(Math.random()*allK.length)] + pl.slice(i+1); if (alt !== pl) wr.add(alt); }
     qs.push(mcq("lk","表記 · which kanji?", `<span class="qbig"><u>${esc(JP.toHira(JP.kana(w[0])))}</u></span>`, pl, [...wr]));
   });
-  pick(N5.words, 6).forEach(w => qs.push(mcq("lk","語彙 · meaning", `<span class="qbig">${ruby(w[0])}</span>`, w[1], pick(N5.words.filter(x => x[1] !== w[1]), 3).map(x => x[1]))));
-  pick(particleQs(), 9).forEach(q => {
+  pick(N5.words, c.me).forEach(w => qs.push(mcq("lk","語彙 · meaning", `<span class="qbig">${ruby(w[0])}</span>`, w[1], pick(N5.words.filter(x => x[1] !== w[1]), 3).map(x => x[1]))));
+  pick(particleQs(), c.pa).forEach(q => {
     const toks = q.s.split(" "); toks[q.i] = toks[q.i].slice(0, -q.pt.length) + "（　）";
     const pool = PARTS.filter(x => x !== q.pt && !(["は","が","も"].includes(q.pt) && ["は","が","も"].includes(x)));
     qs.push(mcq("lk","文法 · particle", `<span class="qjp">${ruby(toks.join(" "))}</span><br><span class="note">${esc(q.en)}</span>`, q.pt, pick(pool, 3)));
   });
-  pick(G.filter(p => p.l <= 25).flatMap(p => p.ex).filter(e => e[0].split(" ").length >= 6), 4).forEach(e => {
+  pick(G.filter(p => p.l <= 25).flatMap(p => p.ex).filter(e => e[0].split(" ").length >= 6), c.st + 4).forEach(e => {
+    if (sn >= c.st) return;
     const t = e[0].split(" "); const st = Math.floor(Math.random() * (t.length - 5)); const four = t.slice(st, st + 4);
-    if (new Set(four).size < 4) return;
+    if (new Set(four).size < 4) return; sn++;
     const shown = [...t.slice(0, st), "＿＿", "＿＿", "★", "＿＿", ...t.slice(st + 4)].map(x => x === "＿＿" || x === "★" ? `<b class="slot">${x}</b>` : ruby(x)).join(" ");
     const o = shuffle(four.slice());
     qs.push({sec:"lk", type:"文の組み立て · which goes in ★?", prompt:`<span class="qjp">${shown}</span>`, opts:o, ans:o.indexOf(four[2]), ruby:true});
   });
-  pick(N5.reading, 2).forEach(([t, q, o]) => { const opts = shuffle(o.slice()); qs.push({sec:"lk", type:"読解 · reading", prompt:`<div class="passage">${ruby(t).replace(/\n/g,"<br>")}</div><p class="qjp">${ruby(q)}</p>`, opts, ans:opts.indexOf(o[0]), ruby:true}); });
-  const ls = pick(G.filter(p => p.l <= 25).flatMap(p => p.ex), 6);
+  pick(N5.reading, c.rd).forEach(([t, q, o]) => { const opts = shuffle(o.slice()); qs.push({sec:"lk", type:"読解 · reading", prompt:`<div class="passage">${ruby(t).replace(/\n/g,"<br>")}</div><p class="qjp">${ruby(q)}</p>`, opts, ans:opts.indexOf(o[0]), ruby:true}); });
+  const ls = pick(G.filter(p => p.l <= 25).flatMap(p => p.ex), c.lm);
   ls.forEach(e => qs.push(mcq("li","聴解 · what did you hear?", `<button class="play" data-q="${esc(e[0])}">▶ Play</button><button class="play" data-q="${esc(e[0])}" data-slow="1">Slow</button>`, e[1], pick(G.flatMap(p=>p.ex).filter(x => x[1] !== e[1]), 3).map(x => x[1]))));
-  pick(N5.resp, 6).forEach(([q, o]) => { const opts = shuffle(o.slice()); qs.push({sec:"li", type:"即時応答 · best reply", prompt:`<button class="play" data-q="${esc(q)}">▶ Play</button><button class="play" data-q="${esc(q)}" data-slow="1">Slow</button>`, opts, ans:opts.indexOf(o[0]), ruby:true, reveal:q}); });
+  pick(N5.resp, c.rs).forEach(([q, o]) => { const opts = shuffle(o.slice()); qs.push({sec:"li", type:"即時応答 · best reply", prompt:`<button class="play" data-q="${esc(q)}">▶ Play</button><button class="play" data-q="${esc(q)}" data-slow="1">Slow</button>`, opts, ans:opts.indexOf(o[0]), ruby:true, reveal:q}); });
   return qs;
 }
 let MOCK = null;
@@ -521,11 +561,16 @@ function readinessHTML(){
 }
 function renderTestIntro(){
   cur = null;
-  $("#card").innerHTML = `<div class="meta"><span class="chip k">JLPT N5 practice test</span></div><p class="ask">About 45 questions in the N5 test's formats, new every time.</p>
-  <p>Kanji reading, which kanji, word meaning, particles, sentence order (★), short reading, listening for meaning and choosing the best reply. It takes about 20 minutes. Turn the sound on for the last two sections.</p>
+  const cards = [["vocab","Vocabulary","Kanji readings, which kanji, word meanings"],["grammar","Grammar","Particles and ★ sentence order"],["reading","Reading","Three short notes, letters and notices"],["listening","Listening","What did you hear? and the best reply"]];
+  $("#card").innerHTML = `<div class="meta"><span class="chip k">JLPT N5 practice</span></div><p class="ask">Short quizzes, one section at a time</p>
+  <p>Each quiz is 10 questions or fewer and takes about 5 minutes. You see the answer straight after each question, and there's no timer.</p>
+  <div class="qcards">${cards.map(([g, t, d]) => `<button class="qcard" data-quiz="${g}"><b>${t}</b><span>${d}</span></button>`).join("")}</div>
+  <details class="fold" style="margin-top:18px"><summary>Full practice test (about 45 questions, 20 minutes)</summary>
+  <p>All sections in one go, marked at the end with a score out of 180 and the pass lines. Try it once the short quizzes feel comfortable.</p>
   <p class="note">These are practice questions made from the app's material, not official JLPT questions, and the real test's scores are scaled, so treat the result as a guide.</p>
-  <div class="row"><button class="btn" id="go">Start a practice test</button></div>`;
+  <div class="row"><button class="btn" id="go">Start the full practice test</button></div></details>`;
   $("#side").innerHTML = readinessHTML();
+  $("#card").querySelectorAll("[data-quiz]").forEach(b => b.onclick = () => startQuiz(b.dataset.quiz));
   $("#go").onclick = () => { MOCK = buildMock(); renderMock(false); };
 }
 function renderMock(marked){
@@ -558,6 +603,119 @@ function renderMock(marked){
 
 function applySettings(){}
 
+
+// ---------- history & progress ----------
+function logReview(kind, ok){
+  const d = rollDay(); S.log = S.log || {};
+  const e = S.log[d] = S.log[d] || {};
+  const a = e[kind] = e[kind] || [0, 0]; a[1]++; if (ok) a[0]++;
+  e.kn = knownNow();
+  const old = Object.keys(S.log).map(Number).filter(x => x < d - 400); old.forEach(x => delete S.log[x]);
+}
+function knownNow(){ return {g: known("g", Object.keys(S.srs.g)), k: known("k", Object.keys(S.srs.k)), w: known("w", Object.keys(S.srs.w)), v: known("v", Object.keys(S.srs.v))}; }
+const dayTotal = e => e ? ALLK.reduce((s, k) => s + (e[k] ? e[k][1] : 0), 0) : 0;
+function labelFor(k){
+  const p = k.split(":");
+  if (p[0] === "g") { const g = GI[p[1]]; return g ? `${g.t} · lesson ${g.l}` : k; }
+  if (p[0] === "v") { const v = V[+p[1]]; return v ? `${JP.plain(v[0])} → ${FL[p[2]]}` : k; }
+  if (p[0] === "p") { const x = P[+p[1]]; return x ? JP.plain(x[2]) : k; }
+  if (p[0] === "w") { const w = N5.words[+p[1]]; return w ? `${JP.plain(w[0])} · ${w[1]}` : k; }
+  if (p[0] === "k") { const kj = N5.kanji[+p[1]]; const e = kj && kj[3][+p[2]]; return e ? `${JP.plain(e[0])} · ${e[1]}` : k; }
+  const it = itemFor(k); const t = JP.plain(it.target).replace(/\s/g, ""); return t.length > 22 ? t.slice(0, 21) + "…" : t;
+}
+function weakSpots(n){
+  const all = [];
+  ALLK.forEach(kind => Object.entries(S.srs[kind]).forEach(([k, c]) => { if (c.l > 0 && inScope(k)) all.push({k, kind, l:c.l, miss:c.miss, s:c.s}); }));
+  return all.sort((a, b) => (b.l + (b.miss ? 2 : 0)) - (a.l + (a.miss ? 2 : 0)) || b.s - a.s).slice(0, n);
+}
+function renderProgress(){
+  cur = null;
+  const t = rollDay(), L = S.log || {};
+  // streak
+  let st = 0, d = dayTotal(L[t]) ? t : t - 1; while (dayTotal(L[d])) { st++; d--; }
+  const last30 = Array.from({length:30}, (_, i) => dayTotal(L[t - i])).filter(Boolean).length;
+  const wk = Array.from({length:7}, (_, i) => L[t - i]).filter(Boolean);
+  const wkTot = wk.reduce((s, e) => s + dayTotal(e), 0), wkOk = wk.reduce((s, e) => s + ALLK.reduce((a, k) => a + (e[k] ? e[k][0] : 0), 0), 0);
+  // calendar: 18 weeks, Monday first
+  const wd = (t + 3) % 7, start = t - wd - 7 * 17;
+  const lvl = n => n === 0 ? 0 : n < 10 ? 1 : n < 30 ? 2 : n < 60 ? 3 : 4;
+  const cells = []; for (let x = start; x <= t; x++) { const n = dayTotal(L[x]); const dt = new Date(x * 864e5); cells.push(`<i class="c${lvl(n)}" title="${dt.toLocaleDateString(undefined, {timeZone:"UTC", weekday:"short", day:"numeric", month:"short"})}: ${n} review${n === 1 ? "" : "s"}"></i>`); }
+  // accuracy by area, last 8 weeks
+  const wkOf = x => Math.floor((x + 3) / 7), tw = wkOf(t);
+  const acc = ALLK.map(kind => {
+    const w = Array.from({length:8}, () => [0, 0]);
+    for (let x = t - 62; x <= t; x++) { const e = L[x]; if (!e || !e[kind]) continue; const i = 7 - (tw - wkOf(x)); if (i >= 0) { w[i][0] += e[kind][0]; w[i][1] += e[kind][1]; } }
+    const lastI = w.map((v, i) => v[1] ? i : -1).filter(i => i >= 0).pop();
+    return {kind, w, last: lastI === undefined ? null : Math.round(100 * w[lastI][0] / w[lastI][1])};
+  });
+  // due next 7 days
+  const due = Array(7).fill(0);
+  ALLK.forEach(kind => Object.entries(S.srs[kind]).forEach(([k, c]) => { if (!inScope(k)) return; const i = Math.max(0, c.d - t); if (i < 7) due[i]++; }));
+  const dmax = Math.max(1, ...due);
+  const dayName = i => i === 0 ? "Today" : i === 1 ? "Tomorrow" : new Date((t + i) * 864e5).toLocaleDateString(undefined, {timeZone:"UTC", weekday:"short"});
+  // known growth
+  const kn = knownNow(), before = (L[t - 7] && L[t - 7].kn) || Object.entries(L).filter(([x]) => +x <= t - 7).sort((a, b) => b[0] - a[0]).map(x => x[1].kn).find(Boolean) || {g:0, k:0, w:0, v:0};
+  const tiles = [[st, st === 1 ? "day streak" : "day streak"], [last30, "days practised in the last 30"], [wkTot, "reviews this week"], [wkTot ? Math.round(100 * wkOk / wkTot) + "%" : "–", "right this week"]];
+  $("#card").innerHTML = `<div class="meta"><span class="chip k">Your progress</span></div>
+  <div class="tiles">${tiles.map(([n, l]) => `<div class="tile"><b>${n}</b><span>${l}</span></div>`).join("")}</div>
+  <h2 class="sech">Practice calendar</h2><div class="cal" role="img" aria-label="Reviews per day over the last 18 weeks">${cells.join("")}</div>
+  <p class="legend note">Fewer <i class="c0"></i><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i> more reviews</p>
+  <h2 class="sech">Accuracy by area</h2><p class="note">Share of answers you got right, week by week (oldest left, this week right).</p>
+  <div class="acc">${acc.map(a => `<div class="accr"><span class="al">${esc(KINDS[a.kind])}</span><div class="spark">${a.w.map(([r, n], i) => `<i title="${n ? Math.round(100 * r / n) + "% of " + n : "no reviews"}" style="height:${n ? Math.max(6, Math.round(100 * r / n)) : 0}%"></i>`).join("")}</div><b>${a.last === null ? "–" : a.last + "%"}</b></div>`).join("")}</div>
+  <h2 class="sech">Reviews due</h2><div class="due">${due.map((n, i) => `<div class="duer"><span>${dayName(i)}</span><div class="bt"><i style="width:${Math.round(100 * n / dmax)}%"></i></div><b>${n}</b></div>`).join("")}</div>
+  <p class="note">Today includes anything overdue. New items aren't counted here.</p>`;
+  const ws = weakSpots(10);
+  const mk = S.mock || [], qz = S.quiz || [];
+  const groups = [["vocab","Vocabulary"],["grammar","Grammar"],["reading","Reading"],["listening","Listening"]];
+  $("#side").innerHTML = `<div class="pane"><h2>Weak spots</h2><p class="note">The items you've missed most. Practising them now brings them back into shape.</p>
+  ${ws.length ? `<ol class="weak">${ws.map(w => `<li><span class="chip">${esc(KINDS[w.kind])}</span> ${esc(labelFor(w.k))}<small>missed ${w.l}×</small></li>`).join("")}</ol><div class="row"><button class="btn" id="practise-weak">Practise these ${ws.length}</button></div>` : `<p>Nothing yet. Items you miss will collect here.</p>`}
+  <h2 style="margin-top:22px">Known items this week</h2><p class="note">Right with a gap of a week or more.</p>
+  <div class="tiles sm">${[["g","Grammar"],["v","Verb forms"],["w","N5 words"],["k","N5 kanji words"]].map(([k, l]) => `<div class="tile"><b>${kn[k]}</b><span>${l}${kn[k] - (before[k]||0) > 0 ? ` · +${kn[k] - (before[k]||0)}` : ""}</span></div>`).join("")}</div>
+  <h2 style="margin-top:22px">N5 practice</h2>
+  ${groups.map(([g, l]) => { const r = qz.filter(q => q.g === g).slice(-5); const p = r.length ? Math.round(100 * r.reduce((a, q) => a + q.r, 0) / r.reduce((a, q) => a + q.n, 0)) : null; return `<div class="bar"><div class="bl"><span>${l} quizzes</span><b>${p === null ? "not tried" : p + "%"}</b></div><div class="bt"><i style="width:${p || 0}%"></i></div></div>`; }).join("")}
+  <p class="note">Average of your last five quizzes in each section.</p>
+  ${mk.length ? `<h3>Full practice tests</h3><figure class="fig trend" id="trend"><svg></svg></figure><p class="legend note"><span><i class="k1"></i> Knowledge and reading</span>　<span><i class="k2"></i> Listening</span>　<span>Dashed line: section minimum</span></p>` : ""}</div>`;
+  if ($("#practise-weak")) $("#practise-weak").onclick = () => { mode = "today"; document.querySelectorAll("#tabs button").forEach(x => x.setAttribute("aria-selected", x.dataset.m === "today")); queue = ws.map(w => w.k); next(); };
+  if (mk.length) drawTrend(mk.slice(-12));
+}
+function drawTrend(mk){
+  const s = $("#trend svg"); if (!s) return;
+  const draw = () => {
+    const W = s.clientWidth, H = s.clientHeight; if (!W) return;
+    const m = {l:46, r:12, t:12, b:22}, iw = W - m.l - m.r, ih = H - m.t - m.b;
+    const x = i => m.l + (mk.length === 1 ? iw / 2 : iw * i / (mk.length - 1)), y = p => m.t + ih * (1 - p / 100);
+    const line = (key, max, cls) => { const pts = mk.map((d, i) => [x(i), y(100 * d[key] / max)]); return `<path class="${cls}" d="M${pts.map(p => p.join(",")).join("L")}"/>` + pts.map((p, i) => `<circle class="${cls}" cx="${p[0]}" cy="${p[1]}" r="4"><title>Test ${i + 1}: ${mk[i][key]} / ${max}</title></circle>`).join(""); };
+    s.innerHTML = [0, 50, 100].map(p => `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${y(p)}" y2="${y(p)}"/><text class="ax" x="${m.l - 6}" y="${y(p) + 4}" text-anchor="end">${p}%</text>`).join("")
+      + `<line class="pass" x1="${m.l}" x2="${W - m.r}" y1="${y(31.7)}" y2="${y(31.7)}"/>`
+      + line("lk", 120, "s1") + line("li", 60, "s2")
+      + `<text class="ax" x="${m.l}" y="${H - 4}">first</text><text class="ax" x="${W - m.r}" y="${H - 4}" text-anchor="end">latest</text>`;
+  };
+  const ro = new ResizeObserver(draw); ro.observe(s); draw();
+}
+// ---------- short N5 quizzes ----------
+const QUIZ = {vocab:{kr:4,or:3,me:3,pa:0,st:0,rd:0,lm:0,rs:0}, grammar:{kr:0,or:0,me:0,pa:7,st:3,rd:0,lm:0,rs:0}, reading:{kr:0,or:0,me:0,pa:0,st:0,rd:3,lm:0,rs:0}, listening:{kr:0,or:0,me:0,pa:0,st:0,rd:0,lm:5,rs:5}};
+let QZ = null;
+function startQuiz(g){ QZ = {g, qs: shuffle(buildMock(QUIZ[g])), i: 0, r: 0, picked: null}; renderQuiz(); }
+function renderQuiz(){
+  const q = QZ.qs[QZ.i], n = QZ.qs.length;
+  if (!q) {
+    const pct = Math.round(100 * QZ.r / n);
+    S.quiz = (S.quiz || []).concat({t: Date.now(), g: QZ.g, r: QZ.r, n}).slice(-200); save(["meta"]);
+    const msg = pct >= 80 ? "Excellent. You're well past the level this section needs." : pct >= 50 ? "Good work. That's comfortably above the pass mark for this section." : pct >= 32 ? "That's around the minimum this section needs. Keep at it and it'll climb quickly." : "Every miss here shows you exactly what to practise next. The items behind these questions are in your daily reviews.";
+    $("#card").innerHTML = `<div class="done"><div class="stamp ${pct >= 32 ? "" : "miss"}" style="margin:0 auto 14px">${QZ.r}/${n}<small>${pct}%</small></div><h2>${pct >= 32 ? "よくできました！" : "がんばりましょう！"}</h2><p>${msg}</p><div class="row" style="justify-content:center"><button class="btn" id="qz-again">Another ${esc(QZ.g)} quiz</button><button class="btn ghostb" id="qz-back">Back to N5 test</button></div></div>`;
+    $("#qz-again").onclick = () => startQuiz(QZ.g); $("#qz-back").onclick = () => renderTestIntro();
+    $("#side").innerHTML = readinessHTML(); return;
+  }
+  const answered = QZ.picked !== null;
+  $("#card").innerHTML = `<div class="meta"><span class="chip k">${esc(q.type)}</span><span class="left">${QZ.i + 1} of ${n}</span></div><div class="dots">${QZ.qs.map((_, i) => `<i class="${i < QZ.i ? "d" : i === QZ.i ? "on" : ""}"></i>`).join("")}</div>
+  <div class="qp">${q.prompt}</div>
+  <div class="opts">${q.opts.map((o, oi) => `<button class="opt ${answered && oi === q.ans ? "is" : ""} ${answered && oi === QZ.picked && oi !== q.ans ? "no" : ""}" data-o="${oi}" ${answered ? "disabled" : ""}><span>${q.ruby || /\[/.test(o) ? ruby(o) : esc(o)}</span></button>`).join("")}</div>
+  ${answered ? `<p class="${QZ.picked === q.ans ? "" : ""}" style="margin-top:14px;font-weight:700">${QZ.picked === q.ans ? "正解！ Correct." : "Not quite: the green one is right."}</p>${q.reveal ? `<p class="note">You heard: ${ruby(q.reveal)}</p>` : ""}<div class="row"><button class="btn" id="qz-next">${QZ.i + 1 < n ? "Next question" : "See my score"}</button></div>` : `<p class="note" style="margin-top:12px">No timer. Take as long as you need.</p>`}`;
+  $("#card").querySelectorAll("[data-q]").forEach(b => b.onclick = () => speak(b.dataset.q, !!b.dataset.slow));
+  $("#card").querySelectorAll("[data-o]").forEach(b => b.onclick = () => { QZ.picked = +b.dataset.o; if (QZ.picked === q.ans) QZ.r++; renderQuiz(); });
+  if (answered) $("#qz-next").onclick = () => { QZ.i++; QZ.picked = null; renderQuiz(); window.scrollTo({top:0}); };
+  else if (q.sec === "li" && S.set.autoplay) { const b = $("#card [data-q]"); if (b) speak(b.dataset.q); }
+}
 
 // ---------- standalone extras, backup ----------
 const STANDALONE = !!window.APP_STANDALONE;
