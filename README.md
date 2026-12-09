@@ -1,0 +1,25 @@
+# Japanese Speaking Practice
+
+A personal Japanese practice app: Minna no Nihongo grammar (lessons 1–50), verbs and phrases from my Anki decks, listening practice and JLPT N5 practice tests. It installs on Android from Chrome and works offline. The microphone needs an internet connection.
+
+## Put it online with GitHub Pages
+
+1. On github.com, click **New repository**. Name it `nihongo`, choose **Public**, then click **Create repository**.
+2. On the new repository's page, click **uploading an existing file**. Drag in every file from this folder (the files themselves, not the folder), then click **Commit changes**.
+3. Go to **Settings → Pages**. Under "Build and deployment", set Source to **Deploy from a branch**, Branch to **main** and folder to **/ (root)**, then click **Save**.
+4. After a minute or two the app is live at `https://YOUR-USERNAME.github.io/nihongo/`.
+
+## Install it on the phone
+
+Open that address in Chrome, tap the **⋮** menu, then **Install app** (or **Add to home screen**).
+
+## Move progress from the Claude version
+
+1. In the Claude version, open **Settings → Back up or move your progress → Copy progress**.
+2. In the installed app, open **Settings**, paste into the box, and press **Import** twice to confirm.
+
+Use **Save backup file** now and then to keep a copy of your progress.
+
+## Updating
+
+To update the app, upload the changed files to the repository again. The installed app picks up the new version the next time it's opened online.

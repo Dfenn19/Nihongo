@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#d8392a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script>window.APP_STANDALONE = true;</script>
+<title>Japanese Speaking Practice</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap">
+<style>
+/* VOICE everyday study tool: calm, focused, a little warm
+   IDEA a teacher's marked practice sheet: manuscript-paper answer box, red hanko stamp for the verdict
+   PICTURE the live practice card itself, large: prompt, answer squares, stamp
+   COLOUR white paper, sumi ink, shu vermilion for marks, ai indigo for actions; night = indigo ink
+   TYPE Zen Kaku Gothic New throughout, 900 for the big Japanese
+   LAYOUT laptop/unfolded: card left, notes panel right; phone: title, tabs, card, notes below */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121426);--ink:light-dark(#1b1b22,#ecebf4);--mute:light-dark(#62616d,#a3a2b8);--line:light-dark(#e4e2ea,#2a2d48);--panel:light-dark(#f6f5f9,#1a1d35);--shu:light-dark(#d8392a,#ff6a55);--shu-soft:light-dark(#fde9e5,#3a1f27);--ai:light-dark(#2742a8,#8ea6ff);--ai-soft:light-dark(#e8ecfb,#1f2852);--ok:light-dark(#1f7a4d,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ai);outline-offset:2px}
+rt{font-size:.5em;font-weight:500;color:var(--mute)}
+.nofuri rt{display:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{padding:18px max(4vw,16px) 0;max-width:1240px;margin:0 auto}
+.top h1{font-size:clamp(28px,4vw,40px);line-height:1.05;letter-spacing:-.02em;margin:0 0 4px;font-weight:900}
+.top h1 span{color:var(--shu)}
+.sub{color:var(--mute);margin:0 0 14px;font-size:15px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.tabs button{flex:none;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:9px 16px;min-height:44px;font-weight:700;font-size:15px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs .n{display:inline-block;margin-left:6px;font-size:13px;font-weight:500;opacity:.75}
+.stats{display:flex;flex-wrap:wrap;gap:4px 18px;margin:12px 0 0;color:var(--mute);font-size:14px}
+.stats b{color:var(--ink);font-variant-numeric:tabular-nums}
+.sync{margin-left:auto}
+</style>
+<header class="top">
+  <h1>日本語 <span>speaking</span> practice</h1>
+  <p class="sub">Grammar from Minna no Nihongo, the verbs from your Anki decks and the JLPT N5 essentials, practised out loud.</p>
+  <nav class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-m="today" aria-selected="true">Today<span class="n" id="n-today"></span></button>
+    <button role="tab" data-m="g">Grammar<span class="n" id="n-g"></span></button>
+    <button role="tab" data-m="v">Verbs<span class="n" id="n-v"></span></button>
+    <button role="tab" data-m="p">Phrases<span class="n" id="n-p"></span></button>
+    <button role="tab" data-m="d">Listening<span class="n" id="n-d"></span></button>
+    <button role="tab" data-m="w">N5 words<span class="n" id="n-w"></span></button>
+    <button role="tab" data-m="k">N5 kanji<span class="n" id="n-k"></span></button>
+    <button role="tab" data-m="test">N5 test</button>
+    <button role="tab" data-m="notes">Grammar notes</button>
+    <button role="tab" data-m="settings">Settings</button>
+  </nav>
+  <div class="stats" id="stats"><span>Loading your decks…</span></div>
+</header>
+
+<style>
+.main{max-width:1240px;margin:0 auto;padding:16px max(4vw,16px) 48px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:880px){.main.two{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}.side{position:sticky;top:12px}}
+.card{border:1.5px solid var(--ink);border-radius:18px;padding:clamp(18px,3vw,30px);position:relative;background:var(--bg)}
+.meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px;font-size:14px}
+.chip{border-radius:999px;padding:3px 11px;background:var(--ai-soft);color:var(--ai);font-weight:700}
+.chip.k{background:var(--shu-soft);color:var(--shu)}
+.left{margin-left:auto;color:var(--mute);font-variant-numeric:tabular-nums}
+.ask{font-size:clamp(20px,3vw,26px);line-height:1.35;font-weight:700;margin:0 0 6px}
+.askjp{font-size:clamp(30px,5vw,44px);font-weight:900;line-height:1.5;margin:0}
+.arrow{color:var(--shu);font-weight:900;margin:0 .25em}
+.form{display:inline-block;font-size:clamp(17px,2.4vw,20px);font-weight:700;color:var(--ai)}
+.hint{color:var(--mute);font-size:15px;margin:6px 0 0}
+.listen{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 4px}
+.big{display:inline-flex;align-items:center;gap:10px;min-height:56px;padding:0 22px;border-radius:14px;border:0;background:var(--ai);color:#fff;font-weight:700;font-size:17px}
+.big.alt{background:var(--ai-soft);color:var(--ai)}
+.paper{margin-top:18px;border:1.5px solid var(--line);border-radius:12px;padding:10px;background-color:var(--bg);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:34px 34px;background-position:-1px -1px}
+.paper textarea{width:100%;min-height:76px;resize:vertical;border:0;background:transparent;font-size:24px;line-height:34px;padding:0 4px;font-weight:500;outline:none}
+.ghost{min-height:22px;color:var(--mute);font-size:15px;padding:0 4px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.mic{width:64px;height:64px;border-radius:50%;border:0;background:var(--shu);color:#fff;display:grid;place-items:center;flex:none}
+.mic[hidden]{display:none}
+.mic svg{width:28px;height:28px}
+.mic.on{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 10px var(--shu-soft)}}
+.btn{min-height:48px;padding:0 20px;border-radius:12px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:700}
+.btn.ghostb{background:transparent;color:var(--ink);border-color:var(--line)}
+.miclabel{color:var(--mute);font-size:14px;flex:1 1 180px}
+.res{margin-top:20px;border-top:1.5px dashed var(--line);padding-top:18px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:start}
+.stamp{width:92px;height:92px;border-radius:50%;border:4px solid var(--shu);color:var(--shu);display:grid;place-items:center;text-align:center;font-weight:900;font-size:22px;line-height:1.1;transform:rotate(-12deg);animation:stamp .25s ease-out}
+.stamp small{display:block;font-size:12px;font-weight:700}
+.stamp.close{border-style:dashed}
+.stamp.miss{color:var(--mute);border-color:var(--mute)}
+@keyframes stamp{from{transform:rotate(-12deg) scale(1.5);opacity:0}}
+.ans{font-size:clamp(24px,4vw,32px);font-weight:700;line-height:1.7;margin:0}
+.ans .x{color:var(--shu);text-decoration:underline wavy var(--shu);text-underline-offset:6px}
+.en{color:var(--mute);margin:2px 0 8px}
+.heard{font-size:15px;color:var(--mute);margin:0}
+.heard b{color:var(--ink);font-weight:500}
+.grades{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.grades button{min-height:58px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-weight:700;line-height:1.2}
+.grades button small{display:block;font-weight:500;color:var(--mute);font-size:13px}
+.grades button.sug{border-color:var(--ai);background:var(--ai-soft);color:var(--ai)}
+.play{border:0;background:var(--ai-soft);color:var(--ai);border-radius:10px;min-height:40px;padding:0 12px;font-weight:700;font-size:14px;margin-right:6px}
+.done{text-align:center;padding:30px 10px}
+.done h2{font-size:32px;margin:0 0 6px}
+@media(max-width:600px){.res{grid-template-columns:minmax(0,1fr)}.stamp{position:absolute;right:16px;top:12px;width:72px;height:72px;font-size:17px}.grades{grid-template-columns:repeat(2,minmax(0,1fr))}.paper textarea{font-size:21px}}
+</style>
+<main class="main two" id="main">
+  <section class="card" id="card" aria-live="polite"><p class="hint">Loading…</p></section>
+  <aside class="side" id="side"></aside>
+</main>
+
+<style>
+.side .pane{background:var(--panel);border-radius:18px;padding:clamp(16px,2.5vw,24px)}
+.pane h2{font-size:22px;line-height:1.2;margin:0 0 2px}
+.pane h3{font-size:15px;margin:16px 0 4px;color:var(--mute);font-weight:700}
+.pane p{margin:0 0 8px}
+.pane .pat{font-size:26px;font-weight:900;line-height:1.4;margin:0}
+.pane .watch{border-left:3px solid var(--shu);padding:6px 12px;background:var(--bg);border-radius:0 10px 10px 0}
+.exs{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.exs li{background:var(--bg);border-radius:12px;padding:10px 12px}
+.exs .jp{font-size:19px;font-weight:700;line-height:1.7}
+.exs .e{color:var(--mute);font-size:15px}
+.conj{width:100%;border-collapse:collapse;font-size:16px}
+.conj td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.conj td:first-child{color:var(--mute);font-size:14px;width:46%}
+.conj tr.cur td{color:var(--shu);font-weight:700}
+details.fold>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.lesson{border-top:1px solid var(--line);padding:6px 0}
+.lesson>summary{font-size:18px}
+.lesson .pt{margin:8px 0 14px}
+.search{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;font-size:16px;background:var(--bg);margin-bottom:10px}
+.set{display:grid;gap:14px;max-width:620px}
+.set label{display:flex;justify-content:space-between;gap:12px;align-items:center;font-weight:700}
+.set label span{font-weight:400;color:var(--mute);font-size:14px;display:block}
+.set input[type=number],.set select{width:96px;min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px;background:var(--bg)}
+.set input[type=checkbox]{width:24px;height:24px;accent-color:var(--ai)}
+.note{font-size:14px;color:var(--mute)}
+.warn{background:var(--shu-soft);border-radius:12px;padding:12px 14px}
+.sech{font-size:22px;margin:22px 0 8px}
+.q{border:1.5px solid var(--line);border-radius:14px;padding:12px 14px 14px;margin:0 0 12px}
+.q.right{border-color:var(--ok)}.q.wrong{border-color:var(--shu)}
+.q legend{font-weight:700;font-size:14px;color:var(--mute);padding:0 6px}
+.qn{display:inline-grid;place-items:center;min-width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:13px;margin-right:4px}
+.qp{margin:4px 0 10px}
+.qbig{font-size:30px;font-weight:700}
+.qjp{font-size:20px;line-height:1.9;font-weight:500}
+.slot{display:inline-block;min-width:2.2em;text-align:center;color:var(--shu)}
+.passage{background:var(--panel);border-radius:12px;padding:12px 14px;font-size:18px;line-height:1.9;margin-bottom:8px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13em),1fr));gap:8px}
+.opt{display:flex;gap:10px;align-items:center;min-height:48px;border:1.5px solid var(--line);border-radius:10px;padding:6px 12px;font-size:18px;cursor:pointer}
+.opt input{width:20px;height:20px;accent-color:var(--ai);flex:none}
+.opt.is{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.opt.no{border-color:var(--shu);background:var(--shu-soft)}
+.score{border-bottom:1.5px dashed var(--line);padding-bottom:14px;margin-bottom:8px}
+.bar{margin:10px 0}.bl{display:flex;justify-content:space-between;gap:10px;font-size:15px}
+.bt{position:relative;height:12px;border-radius:6px;background:var(--line);overflow:visible;margin-top:4px}
+.bt i{position:absolute;inset:0 auto 0 0;background:var(--ai);border-radius:6px}
+.bt em{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--shu);border-radius:2px}
+</style>
+
+<script src="core.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ruby = s => JP.parse(s).map(p => p.r ? `<ruby>${esc(p.t)}<rt>${esc(p.r)}</rt></ruby>` : esc(p.t)).join("");
+const speakText = s => JP.plain(s).replace(/\s+/g, "");
+const FORMS = [["masu","polite (〜ます)"],["neg","polite negative (〜ません)"],["past","polite past (〜ました)"],["pneg","polite past negative (〜ませんでした)"],["plneg","plain negative (ない-form)"],["ppast","plain past (た-form)"],["ppneg","plain past negative (〜なかった)"],["te","て-form"],["pot","potential (can …)"],["vol","volitional (let's …)"],["ba","conditional (〜ば)"],["imp","imperative (command)"],["pas","passive (〜られる)"],["cau","causative (make / let …)"]];
+const FL = Object.fromEntries(FORMS);
+const KINDS = {g:"Grammar", v:"Verbs", p:"Phrases", d:"Listening", w:"N5 words", k:"N5 kanji"};
+const ALLK = ["g","v","p","d","w","k"];
+const DEF = {lesson:35, newg:5, newv:10, newp:5, newd:5, neww:10, newk:5, furi:true, autoplay:true, slow:false};
+
+let G = [], V = [], P = [], GI = {}, N5 = {kanji:[], words:[], reading:[], resp:[]}, KW = [];
+let S = {srs:{g:{},v:{},p:{},d:{},w:{},k:{}}, set:{...DEF}, day:{n:0}, mock:[], ts:0};
+let mode = "today", queue = [], cur = null, done = 0, answered = null, sessionLeft = 0;
+let dict = null, tts = null, jaVoice = null, store = null, syncNote = "Saved on this device";
+
+// ---------- storage ----------
+function loadLocal(){ try { const j = JSON.parse(localStorage.getItem("jp-practice") || "null"); if (j) S = merge(j); } catch(e){} }
+function merge(j){ const set = Object.assign({...DEF}, j.set||{}); if (!set.v2) { set.v2 = 1; if (set.lesson === 33) set.lesson = 35; } return {srs:Object.assign({g:{},v:{},p:{},d:{},w:{},k:{}}, j.srs||{}), set, day:j.day||{n:0}, mock:j.mock||[], ts:j.ts||0}; }
+const dirty = new Set(); let saveT = null, writing = Promise.resolve();
+function save(kinds){
+  S.ts = Date.now();
+  try { localStorage.setItem("jp-practice", JSON.stringify(S)); } catch(e){}
+  (kinds||[...ALLK,"meta"]).forEach(k => dirty.add(k));
+  clearTimeout(saveT); saveT = setTimeout(flush, 2500);
+}
+function flush(){
+  if (!store || !dirty.size) return;
+  const ks = [...dirty]; dirty.clear();
+  writing = writing.then(async () => {
+    for (const k of ks) {
+      const body = k === "meta" ? {set:S.set, day:S.day, mock:S.mock, ts:S.ts} : {c:S.srs[k], ts:S.ts};
+      try { await store.doc(k).set(body); syncNote = "Synced to your account"; }
+      catch(e){ syncNote = e && e.code === "quota_exceeded" ? "Sync storage is full: saved on this device only" : "Couldn't sync: saved on this device"; }
+    }
+    renderStats();
+  });
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) { clearTimeout(saveT); flush(); } });
+async function connectStore(){
+  if (!window.claude || !claude.use) return;
+  const [db, user] = await Promise.all([claude.use("db"), claude.use("user")]);
+  if (!db || !user) return;
+  const id = await user.id(); if (!id) return;
+  const col = db.collection("data/users/" + id);
+  try {
+    const snaps = await Promise.all(["meta",...ALLK].map(k => col.doc(k).get()));
+    const meta = snaps[0].exists ? snaps[0].data() : null;
+    store = col;
+    if (meta && (meta.ts||0) > S.ts) {
+      const srs = {}; ALLK.forEach((k,i) => srs[k] = snaps[i+1].data()?.c || {});
+      S = merge({set:meta.set, day:meta.day, mock:meta.mock, ts:meta.ts, srs});
+      try { localStorage.setItem("jp-practice", JSON.stringify(S)); } catch(e){}
+      syncNote = "Synced from your account"; applySettings(); startMode(mode);
+    } else { syncNote = "Synced to your account"; if (S.ts) save(); }
+    renderStats();
+  } catch(e){ syncNote = "Saved on this device"; renderStats(); }
+}
+
+// ---------- audio ----------
+function pickVoice(){ try { const vs = speechSynthesis.getVoices(); jaVoice = vs.find(v => /^ja/i.test(v.lang) && /google/i.test(v.name)) || vs.find(v => /^ja/i.test(v.lang)) || null; } catch(e){} }
+if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function speak(s, slow, then){
+  const text = speakText(s); slow = slow ?? S.set.slow;
+  if (jaVoice) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.voice = jaVoice; u.lang = "ja-JP"; u.rate = slow ? .65 : .95; if (then) u.onend = then; speechSynthesis.speak(u); return; } catch(e){} }
+  if (tts) { tts.speak(text, {language:"ja", rate: slow ? .7 : 1}).then(() => then && then()).catch(()=>{}); return; }
+  toast("No Japanese voice is available in this browser. Open the page in Chrome to hear audio.");
+}
+function toast(msg){ const h = $("#ghost"); if (h) h.textContent = msg; }
+
+// ---------- items ----------
+const kindOf = k => k[0];
+function newPool(kind){
+  if (kind === "g") return G.filter(p => p.l <= S.set.lesson).sort((a,b)=>a.l-b.l).map(p => "g:" + p.id);
+  if (kind === "v") { const out = []; V.forEach((v,i) => FORMS.forEach(([f],fi) => { if (v[3][f]) out.push(["v:"+i+":"+f, fi*25 + v.rank]); })); return out.sort((a,b)=>a[1]-b[1]).map(x=>x[0]); }
+  if (kind === "w") return N5.words.map((w,i) => "w:"+i);
+  if (kind === "k") return interleave(...[0,1,2].map(j => N5.kanji.map((k,i) => k[3][j] ? "k:"+i+":"+j : null).filter(Boolean)));
+  if (kind === "p") return P.map((p,i)=>[i,p[4]]).sort((a,b)=>b[1]-a[1]).map(x=>"p:"+x[0]);
+  const out = []; G.filter(p => p.l <= S.set.lesson).forEach(p => p.ex.forEach((e,i) => out.push("d:g:"+p.id+":"+i))); P.forEach((p,i)=>out.push("d:p:"+i));
+  return interleave(out.filter(k=>k.startsWith("d:g")), out.filter(k=>k.startsWith("d:p")));
+}
+function interleave(...lists){ const out = []; const m = Math.max(0, ...lists.map(l=>l.length)); for (let i=0;i<m;i++) lists.forEach(l => { if (i < l.length) out.push(l[i]); }); return out; }
+function inScope(k){ if (k.startsWith("g:") || k.startsWith("d:g:")) { const id = k.split(":")[k[0]==="g"?1:2]; return GI[id] && GI[id].l <= S.set.lesson; } return true; }
+function shuffle(a){ for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function rollDay(){ const t = JP.dayNum(); if (S.day.n !== t) S.day = {n:t}; ALLK.forEach(k => S.day[k] = S.day[k] || 0); return t; }
+function dueKeys(kind){ const t = rollDay(); return Object.entries(S.srs[kind]).filter(([k,c]) => c.d <= t && inScope(k)).sort((a,b)=>a[1].d-b[1].d).map(x=>x[0]); }
+function newLeft(kind){ rollDay(); return Math.max(0, S.set["new"+kind] - S.day[kind]); }
+function buildQueue(kinds){
+  const lists = kinds.map(kind => {
+    const due = shuffle(dueKeys(kind));
+    const fresh = newPool(kind).filter(k => !S.srs[kind][k]).slice(0, newLeft(kind));
+    return due.concat(fresh);
+  });
+  return interleave(...lists);
+}
+function counts(kind){ return dueKeys(kind).length + Math.min(newLeft(kind), newPool(kind).filter(k=>!S.srs[kind][k]).length); }
+
+function itemFor(k){
+  const kind = kindOf(k), parts = k.split(":");
+  if (kind === "g") { const p = GI[parts[1]]; const i = Math.floor(Math.random()*p.ex.length); return {k, kind, p, ei:i, target:p.ex[i][0], en:p.ex[i][1]}; }
+  if (kind === "v") { const v = V[+parts[1]], f = parts[2]; return {k, kind, v, f, target:v[3][f]}; }
+  if (kind === "p") { const p = P[+parts[1]]; return {k, kind, ph:p, target:p[2], en:p[3]}; }
+  if (kind === "w") { const w = N5.words[+parts[1]]; return {k, kind, target:w[0], en:w[1]}; }
+  if (kind === "k") { const kj = N5.kanji[+parts[1]], e = kj[3][+parts[2]]; return {k, kind, kj, target:e[0], en:e[1]}; }
+  if (parts[1] === "g") { const p = GI[parts[2]], e = p.ex[+parts[3]]; return {k, kind, p, target:e[0], en:e[1]}; }
+  const p = P[+parts[2]]; return {k, kind, ph:p, target:p[2], en:p[3]};
+}
+
+// ---------- rendering ----------
+const MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+function renderStats(){
+  const c = {}; ALLK.forEach(k => c[k] = counts(k));
+  for (const k in c) $("#n-"+k).textContent = c[k] || "";
+  $("#n-today").textContent = Object.values(c).reduce((a,b)=>a+b,0) || "";
+  const seen = ALLK.reduce((s,k)=>s+Object.keys(S.srs[k]).length,0);
+  $("#stats").innerHTML = `<span>Done this session <b>${done}</b></span><span>Items you've started <b>${seen}</b></span><span>Grammar up to lesson <b>${S.set.lesson}</b></span><span class="sync">${esc(syncNote)}</span>`;
+}
+function startMode(m){
+  mode = m;
+  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.m === m));
+  $("#main").classList.toggle("two", m !== "notes" && m !== "settings");
+  if (m === "notes") return renderNotes();
+  if (m === "test") return renderTestIntro();
+  if (m === "settings") return renderSettings();
+  queue = buildQueue(m === "today" ? ALLK : [m]);
+  next();
+}
+function next(){
+  answered = null;
+  if (!queue.length) return renderDone();
+  cur = itemFor(queue.shift());
+  renderCard(); renderSide(); renderStats();
+  if (cur.kind === "d" && S.set.autoplay) speak(cur.target);
+}
+function renderDone(){
+  cur = null;
+  $("#card").innerHTML = `<div class="done"><h2>おつかれさま！</h2><p>Nothing else is due here today.</p><div class="row" style="justify-content:center"><button class="btn" id="more">Learn 5 more</button><button class="btn ghostb" id="rand">Review 10 random</button></div></div>`;
+  $("#side").innerHTML = `<div class="pane"><h2>Tomorrow</h2><p>Items you got right come back after longer and longer gaps: 1 day, 3 days, about a week, then weeks. Anything you miss comes back the same day.</p><p class="note">Your most-lapsed Anki verbs are introduced first: ${esc(V.slice().sort((a,b)=>a.rank-b.rank).slice(0,6).map(v=>JP.plain(v[0])).join("、"))}.</p></div>`;
+  const kinds = mode === "today" ? ALLK : [mode];
+  $("#more").onclick = () => { queue = interleave(...kinds.map(kind => newPool(kind).filter(k=>!S.srs[kind][k]).slice(0,5))).slice(0,5); next(); };
+  $("#rand").onclick = () => { queue = shuffle(kinds.flatMap(kind => Object.keys(S.srs[kind]).filter(inScope))).slice(0,10); next(); };
+  renderStats();
+}
+function promptHTML(){
+  const c = cur;
+  if (c.kind === "g") return `<div class="meta"><span class="chip k">Grammar · lesson ${c.p.l}</span><span class="chip">${esc(c.p.t)}</span><span class="left">${queue.length} left</span></div><p class="ask">${esc(c.en)}</p><p class="hint">Say it in Japanese using <b>${esc(c.p.t)}</b>.</p>`;
+  if (c.kind === "v") return `<div class="meta"><span class="chip k">Verb · ${esc(c.v[2].split("·")[0].trim())}</span><span class="left">${queue.length} left</span></div><p class="askjp">${ruby(c.v[0])}<span class="arrow">→</span></p><p class="form">${esc(FL[c.f])}</p><p class="hint">${esc(c.v[1])}</p>`;
+  if (c.kind === "p") return `<div class="meta"><span class="chip k">From your Anki deck</span><span class="chip">${esc(JP.plain(c.ph[0]).replace(/<br>/g," / "))}</span><span class="left">${queue.length} left</span></div><p class="ask">${esc(c.en)}</p><p class="hint">Say the Japanese phrase.</p>`;
+  if (c.kind === "w") return `<div class="meta"><span class="chip k">N5 word</span><span class="left">${queue.length} left</span></div><p class="ask">${esc(c.en)}</p><p class="hint">Say the Japanese word.</p>`;
+  if (c.kind === "k") return `<div class="meta"><span class="chip k">N5 kanji · ${esc(c.kj[0])}</span><span class="left">${queue.length} left</span></div><p class="askjp">${esc(JP.plain(c.target))}</p><p class="hint">Say or type the reading.</p>`;
+  return `<div class="meta"><span class="chip k">Listening</span><span class="left">${queue.length} left</span></div><p class="ask">Listen, then type or say what you heard.</p><div class="listen"><button class="big" data-say="n">▶ Play</button><button class="big alt" data-say="s">Slow</button></div>`;
+}
+function renderCard(){
+  $("#card").innerHTML = promptHTML() + `
+  <div class="paper"><label for="ans" class="note" style="padding:0 4px">Your answer</label><textarea id="ans" lang="ja" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="話してください…"></textarea><div class="ghost" id="ghost"></div></div>
+  <div class="row"><button class="mic" id="mic" aria-label="Speak your answer" ${dict ? "" : "hidden"}>${MIC}</button>
+  <span class="miclabel" id="miclabel">${dict ? "Tap the red button and speak, then Check." : "Tap the box and use your keyboard's microphone with the Japanese keyboard selected."}</span></div>
+  <div class="row"><button class="btn" id="check">Check</button><button class="btn ghostb" id="reveal">Show answer</button>${cur.kind==="g"||cur.kind==="p"||cur.kind==="w"?'<button class="btn ghostb" id="hintb">Word hint</button>':""}</div>
+  <div id="res"></div>`;
+  $("#ans").classList.toggle("nofuri", !S.set.furi);
+  $("#check").onclick = () => doCheck(false);
+  $("#reveal").onclick = () => doCheck(true);
+  if ($("#hintb")) $("#hintb").onclick = () => { $("#ghost").innerHTML = JP.parse(cur.target).filter(p=>p.r).map(p=>`${esc(p.t)} (${esc(p.r)})`).join("　") || "No kanji words in this one."; };
+  $("#mic").onclick = micClick;
+  document.querySelectorAll("[data-say]").forEach(b => b.onclick = () => speak(cur.target, b.dataset.say === "s"));
+  $("#ans").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); answered ? null : doCheck(false); } });
+}
+function micClick(){
+  const b = $("#mic");
+  if (dict.active()) { dict.stop().catch(()=>{}); return; }
+  dict.start({language:"ja"}).catch(e => {
+    const code = e && e.code;
+    $("#miclabel").textContent = code === "not_granted" ? "Microphone access is off for this page. Use your keyboard's microphone instead." : code === "unavailable" ? "Japanese dictation isn't available here. Use your keyboard's microphone with the Japanese keyboard." : code === "rate_limited" ? "Dictation is busy, try again in a moment." : code === "dismissed" ? "Tap the red button again to allow the microphone." : "Dictation didn't start. Try again, or use your keyboard's microphone.";
+    if (code === "unavailable" || code === "not_granted") b.hidden = true;
+  });
+}
+async function doCheck(giveUp){
+  if (answered) return;
+  if (dict && dict.active()) { try { await dict.stop(); } catch(e){} }
+  const said = giveUp ? "" : $("#ans").value.trim();
+  const r = JP.check(said, cur.target);
+  answered = r;
+  const lvl = r.score >= .95 ? "ok" : r.score >= .75 ? "close" : "miss";
+  const stamp = giveUp ? `<div class="stamp miss">答え<small>answer</small></div>` : lvl === "ok" ? `<div class="stamp">正解<small>correct</small></div>` : lvl === "close" ? `<div class="stamp close">おしい<small>close</small></div>` : `<div class="stamp miss">もう一度<small>again</small></div>`;
+  const ans = r.units.map((u,i) => { const h = u.r ? `<ruby>${esc(u.t)}<rt>${esc(u.r)}</rt></ruby>` : esc(u.t); return r.marks[i] === "miss" && !giveUp ? `<span class="x">${h}</span>` : h; }).join("");
+  const sug = giveUp || lvl === "miss" ? "again" : lvl === "close" ? "hard" : "good";
+  const card = S.srs[cur.kind][cur.k], t = JP.dayNum();
+  const lab = g => { const n = JP.grade(card, g, t); return g === "again" ? "today" : n.i === 1 ? "1 day" : n.i + " days"; };
+  const en = cur.kind === "v" ? `${esc(FL[cur.f])} of ${esc(JP.plain(cur.v[0]))}` : esc(cur.en);
+  $("#res").innerHTML = `<div class="res"><div><p class="ans ${S.set.furi?"":"nofuri"}">${ans}</p><p class="en">${en}</p>
+    <p><button class="play" data-a="n">▶ Hear it</button><button class="play" data-a="s">Slow</button>${RECORD ? `<button class="play" id="recb">● Record yourself</button><button class="play" id="cmpb" hidden>▶ Native, then you</button>` : ""}</p>
+    ${said ? `<p class="heard">You said: <b>${esc(said)}</b></p>` : ""}</div>${stamp}
+    <div class="grades">${[["again","Missed"],["hard","Hard"],["good","Got it"],["easy","Easy"]].map(([g,l]) => `<button data-g="${g}" class="${g===sug?"sug":""}">${l}<small>${lab(g)}</small></button>`).join("")}</div></div>`;
+  document.querySelectorAll("[data-a]").forEach(b => b.onclick = () => speak(cur.target, b.dataset.a === "s"));
+  document.querySelectorAll("[data-g]").forEach(b => b.onclick = () => gradeIt(b.dataset.g));
+  if (RECORD) wireRecord();
+  if (S.set.autoplay && cur.kind !== "d") speak(cur.target);
+  renderSide(true);
+  $("#res").scrollIntoView({block:"nearest", behavior:"smooth"});
+}
+function gradeIt(g){
+  const kind = cur.kind, t = rollDay(), was = S.srs[kind][cur.k];
+  if (!was) S.day[kind]++;
+  S.srs[kind][cur.k] = JP.grade(was, g, t);
+  if (g === "again") queue.splice(Math.min(3, queue.length), 0, cur.k);
+  done++; save([kind, "meta"]); next();
+}
+
+// ---------- side panel ----------
+function grammarPane(p, open, hide){
+  return `<div class="pane"><p class="note">Lesson ${p.l}</p><p class="pat">${esc(p.t)}</p><h2 style="font-size:18px;color:var(--mute)">${esc(p.m)}</h2>
+  ${open ? `<h3>How to make it</h3><p>${esc(p.f)}</p><h3>What it does</h3><p>${esc(p.n)}</p>${p.v ? `<h3>Watch out</h3><p class="watch">${esc(p.v)}</p>` : ""}
+  <h3>Examples</h3><ul class="exs">${p.ex.map((e,i) => i === hide ? "" : `<li><div class="jp">${ruby(e[0])}</div><div class="e">${esc(e[1])}</div><button class="play" data-ex="${i}">▶ Play</button></li>`).join("")}</ul>` : ""}</div>`;
+}
+function renderSide(forceOpen){
+  const c = cur, side = $("#side");
+  if (!c) return;
+  if (c.kind === "d" && !forceOpen) { side.innerHTML = `<div class="pane"><h2>Listening tips</h2><p>Play it at normal speed first. Only use Slow after a second try.</p><p>Write what you hear in kana if you don't know the kanji; both count. Saying it back out loud is good shadowing practice too.</p></div>`; return; }
+  if (c.kind === "g" || (c.kind === "d" && c.p)) {
+    const card = S.srs.g["g:"+c.p.id];
+    const auto = c.kind === "g" && (!card || card.s < 3 || card.miss);
+    const hide = answered ? -1 : c.ei;
+    if (auto || forceOpen) side.innerHTML = grammarPane(c.p, true, hide);
+    else side.innerHTML = `<details class="pane fold"><summary>Show explanation: ${esc(c.p.t)}</summary>${grammarPane(c.p, true, hide)}</details>`;
+    side.querySelectorAll("[data-ex]").forEach(b => b.onclick = () => speak(c.p.ex[+b.dataset.ex][0]));
+    return;
+  }
+  if (c.kind === "v") {
+    const v = c.v, rule = (v[4]||{})[c.f];
+    const tbl = `<table class="conj">${FORMS.filter(([f])=>v[3][f]).map(([f,l]) => `<tr class="${f===c.f?"cur":""}"><td>${esc(l)}</td><td>${f===c.f && !answered ? "？" : ruby(v[3][f])}</td></tr>`).join("")}</table>`;
+    side.innerHTML = `<div class="pane"><p class="note">${esc(v[2])}</p><h2>${ruby(v[0])} <span style="font-weight:500;font-size:17px;color:var(--mute)">${esc(v[1])}</span></h2>
+    ${rule ? `<h3>Rule for this form</h3><p class="watch">${esc(rule)}</p>` : ""}
+    <details class="fold"${answered?" open":""}><summary>All forms of this verb</summary>${tbl}</details>
+    ${v[5] && Object.keys(v[5]).length ? `<p class="note">You've lapsed this verb ${Object.values(v[5]).reduce((a,b)=>a+b,0)} times in Anki.</p>` : ""}</div>`;
+    return;
+  }
+  if (c.kind === "k") {
+    if (!answered) { side.innerHTML = `<div class="pane"><h2>Kanji reading</h2><p>This is the first question type on the N5 vocabulary paper: you see a word in kanji and pick its reading.</p><p>Watch for long vowels (こう vs こ), small っ and dakuten (か vs が). Those are where the wrong answers on the test hide.</p></div>`; return; }
+    const kj = c.kj;
+    side.innerHTML = `<div class="pane"><p class="pat" style="font-size:56px">${esc(kj[0])}</p><h2 style="font-size:18px;color:var(--mute)">${esc(kj[1])}</h2><h3>Readings</h3><p>${esc(kj[2])}</p><h3>Words</h3><ul class="exs">${kj[3].map(e => `<li><div class="jp">${ruby(e[0])}</div><div class="e">${esc(e[1])}</div></li>`).join("")}</ul></div>`;
+    return;
+  }
+  if (c.kind === "w") { side.innerHTML = `<div class="pane"><h2>N5 vocabulary</h2><p>Say the word out loud before you check. Saying it helps it stick better than recognising it.</p>${answered ? `<p class="pat">${ruby(c.target)}</p><p>${esc(c.en)}</p>` : ""}</div>`; return; }
+  const ph = c.ph;
+  side.innerHTML = `<div class="pane"><p class="note">From your Anki deck</p><p class="pat">${ruby(ph[0])}</p><h2 style="font-size:18px;color:var(--mute)">${esc(ph[1])}</h2>${c.kind==="d"?"":`<h3>Tip</h3><p>Say the whole phrase, particle included. The particle is often what slips.</p>`}</div>`;
+}
+
+// ---------- notes & settings ----------
+function renderNotes(){
+  const byL = {}; G.forEach(p => (byL[p.l] = byL[p.l] || []).push(p));
+  $("#card").innerHTML = `<input class="search" id="q" type="search" placeholder="Search grammar, e.g. ても or 'must'" aria-label="Search grammar notes"><div id="ls">${Object.keys(byL).map(l => `<details class="lesson fold" data-l="${l}"><summary>Lesson ${l}${+l > S.set.lesson ? " (not in reviews yet)" : ""} · ${byL[l].map(p=>esc(p.t)).join("、")}</summary>${byL[l].map(p => `<div class="pt" data-id="${esc(p.id)}" data-s="${esc((p.t+" "+p.m+" "+p.n+" "+p.ex.map(e=>JP.plain(e[0])+" "+e[1]).join(" ")).toLowerCase())}">${grammarPane(p,true)}</div>`).join("")}<button class="btn" data-drill="${l}">Practise lesson ${l} now</button></details>`).join("")}</div>`;
+  $("#side").innerHTML = "";
+  $("#card").querySelectorAll("[data-ex]").forEach(b => { const p = GI[b.closest(".pt").dataset.id]; b.onclick = () => speak(p.ex[+b.dataset.ex][0]); });
+  $("#card").querySelectorAll("[data-drill]").forEach(b => b.onclick = () => { mode = "g"; document.querySelectorAll("#tabs button").forEach(x => x.setAttribute("aria-selected", x.dataset.m === "g")); $("#main").classList.add("two"); queue = shuffle(G.filter(p => p.l == b.dataset.drill).map(p => "g:"+p.id)); next(); });
+  $("#q").oninput = e => { const q = e.target.value.trim().toLowerCase(); document.querySelectorAll(".lesson").forEach(d => { let any = false; d.querySelectorAll(".pt").forEach(pt => { const hit = !q || pt.dataset.s.includes(q); pt.hidden = !hit; any = any || hit; }); d.hidden = !any; if (q) d.open = any; }); };
+}
+function renderSettings(){
+  const s = S.set;
+  $("#card").innerHTML = `<div class="set">
+    <label for="s-lesson">Grammar up to lesson<span>Points beyond this lesson stay hidden.</span><select id="s-lesson">${Array.from({length:50},(_,i)=>`<option ${i+1==s.lesson?"selected":""}>${i+1}</option>`).join("")}</select></label>
+    <label for="s-newg">New grammar points a day<input id="s-newg" type="number" min="0" max="50" value="${s.newg}"></label>
+    <label for="s-newv">New verb forms a day<span>Your most-missed Anki verbs come first.</span><input id="s-newv" type="number" min="0" max="100" value="${s.newv}"></label>
+    <label for="s-newp">New Anki phrases a day<input id="s-newp" type="number" min="0" max="50" value="${s.newp}"></label>
+    <label for="s-newd">New listening sentences a day<input id="s-newd" type="number" min="0" max="50" value="${s.newd}"></label>
+    <label for="s-neww">New N5 words a day<input id="s-neww" type="number" min="0" max="50" value="${s.neww}"></label>
+    <label for="s-newk">New N5 kanji words a day<input id="s-newk" type="number" min="0" max="50" value="${s.newk}"></label>
+    <label for="s-furi">Show furigana on answers<input id="s-furi" type="checkbox" ${s.furi?"checked":""}></label>
+    <label for="s-auto">Play audio automatically<input id="s-auto" type="checkbox" ${s.autoplay?"checked":""}></label>
+    <label for="s-slow">Slow audio by default<input id="s-slow" type="checkbox" ${s.slow?"checked":""}></label>
+    <div class="pane" style="background:var(--panel)"><b>Back up or move your progress</b><p class="note" style="margin:4px 0 10px">Copy your progress here and paste it into the other version of the app (or keep it somewhere safe).</p>
+      <div class="row" style="margin-top:0"><button class="btn ghostb" id="bk-copy">Copy progress</button>${STANDALONE ? `<button class="btn ghostb" id="bk-save">Save backup file</button>` : ""}<label class="btn ghostb" style="display:inline-flex;align-items:center">Open backup file<input type="file" id="bk-file" accept=".json,application/json" hidden></label></div>
+      <textarea id="bk-text" class="search" style="min-height:90px;margin-top:10px;padding:10px;font-size:14px" placeholder="…or paste copied progress here"></textarea>
+      <div class="row" style="margin-top:6px"><button class="btn" id="bk-imp">Import</button><span class="note" id="bk-msg" role="status"></span></div></div>
+    <div class="warn"><b>Start over</b><p class="note" style="margin:4px 0 10px">Clears all your progress here. Your Anki decks aren't touched.</p><button class="btn ghostb" id="reset">Reset progress…</button><span id="rc"></span></div></div>`;
+  $("#side").innerHTML = `<div class="pane"><h2>Speaking tips</h2>${STANDALONE ? `<p><b>Microphone:</b> the red button uses Chrome's own Japanese speech recognition, which needs an internet connection. Everything else works offline.</p><p><b>Record yourself:</b> after checking an answer, record yourself saying it, then play the native audio followed by your recording.</p>` : `<p><b>On the Pixel:</b> open this page in Chrome for the red microphone button and the clearest Japanese voice. In the Claude app, use Gboard's microphone with the Japanese keyboard instead.</p>`}<p><b>What the check can and can't hear:</b> it checks that a Japanese speech recogniser understood the right words. It won't judge your accent or pitch, so use Hear it and repeat along with it.</p><p class="note">${V.length} verbs and ${P.length} phrases loaded from your Anki export, plus ${G.length} grammar points for lessons 1–50, ${N5.words.length} N5 words and ${N5.kanji.length} N5 kanji.</p></div>`;
+  const bind = (id, key, num) => $(id).onchange = e => { s[key] = e.target.type === "checkbox" ? e.target.checked : num ? Math.max(0, +e.target.value||0) : e.target.value; save(["meta"]); renderStats(); };
+  bind("#s-lesson","lesson",1); bind("#s-newg","newg",1); bind("#s-newv","newv",1); bind("#s-newp","newp",1); bind("#s-newd","newd",1); bind("#s-neww","neww",1); bind("#s-newk","newk",1); bind("#s-furi","furi"); bind("#s-auto","autoplay"); bind("#s-slow","slow");
+  wireBackup();
+  $("#reset").onclick = () => { $("#rc").innerHTML = ` <button class="btn" id="rc2" style="background:var(--shu);border-color:var(--shu)">Yes, clear everything</button>`; $("#rc2").onclick = () => { S.srs = {g:{},v:{},p:{},d:{},w:{},k:{}}; S.day = {n:0}; S.mock = []; save(); done = 0; startMode("today"); }; };
+}
+// ---------- N5 mock test ----------
+const pick = (a, n) => shuffle(a.slice()).slice(0, n);
+const DAKS = ["かが","きぎ","くぐ","けげ","こご","さざ","しじ","すず","せぜ","そぞ","ただ","ちぢ","てで","とど","はばぱ","ひびぴ","ふぶぷ","へべぺ","ほぼぽ"];
+const SMALL = {"ょ":"よ","よ":"ょ","ゅ":"ゆ","ゆ":"ゅ","ゃ":"や","や":"ゃ"};
+function variants(r){
+  const out = new Set(), tries = [
+    s => { const ix = [...s].map((c,i)=>[c,i]).filter(([c]) => DAKS.some(g=>g.includes(c))); if (!ix.length) return s; const [c,i] = ix[Math.floor(Math.random()*ix.length)]; const g = DAKS.find(g=>g.includes(c)); const o = [...g].filter(x=>x!==c); return s.slice(0,i) + o[Math.floor(Math.random()*o.length)] + s.slice(i+1); },
+    s => /[おこそとのほもよろごぞどぼぽょ]う/.test(s) ? s.replace(/([おこそとのほもよろごぞどぼぽょ])う/, "$1") : s.replace(/([こそとのほもろごぞどぼょ])(?!う)/, "$1う"),
+    s => s.includes("っ") ? s.replace("っ","") : s.replace(/([^んっーう])([かきくけこさしすせそたちつてとぱぴぷぺぽ])/, "$1っ$2"),
+    s => { const i = [...s].findIndex(c => SMALL[c]); return i < 0 ? s : s.slice(0,i) + SMALL[s[i]] + s.slice(i+1); },
+    s => /[えけせてねへめれげぜでべぺ]い/.test(s) ? s.replace(/([えけせてねへめれげぜでべぺ])い/, "$1") : s
+  ];
+  for (let n = 0; n < 40 && out.size < 3; n++) { let v = r; const k = 1 + (n > 15 ? 1 : 0); for (let j=0;j<k;j++) v = tries[Math.floor(Math.random()*tries.length)](v); if (v && v !== r) out.add(v); }
+  return [...out];
+}
+const PARTS = ["から","まで","は","が","を","に","で","へ","と","も","の","や"];
+function particleQs(){
+  const out = [];
+  G.filter(p => p.l <= 25).forEach(p => p.ex.forEach(e => {
+    const toks = e[0].split(" ");
+    toks.forEach((t, i) => {
+      if (i === toks.length - 1) return;
+      for (const pt of PARTS) if (t.endsWith(pt) && t.length > pt.length) {
+        const prev = t[t.length - pt.length - 1];
+        if (prev === "]" || /[ァ-ヶー]/.test(prev) || t.slice(0, -pt.length).endsWith("さん")) out.push({s:e[0], en:e[1], i, pt});
+        break;
+      }
+    });
+  }));
+  return out;
+}
+function mcq(sec, type, prompt, correct, wrong, extra){ const opts = shuffle([correct, ...wrong.slice(0,3)]); return Object.assign({sec, type, prompt, opts, ans: opts.indexOf(correct)}, extra||{}); }
+function buildMock(){
+  const qs = [];
+  const kw = shuffle(N5.kanji.flatMap(k => k[3].map(e => e[0])).filter(w => /\[/.test(w)));
+  kw.slice(0, 7).forEach(w => { const r = JP.toHira(JP.kana(w)); const v = variants(r); if (v.length < 3) return; qs.push(mcq("lk","漢字読み · kanji reading", `<span class="qbig"><u>${esc(JP.plain(w))}</u></span>`, r, v)); });
+  const allK = N5.kanji.map(k => k[0]);
+  shuffle(N5.words.filter(w => /\[/.test(w[0]))).slice(0, 5).forEach(w => {
+    const pl = JP.plain(w[0]); const ks = [...pl].map((c,i)=>[c,i]).filter(([c]) => /[一-鿿]/.test(c)); const wr = new Set();
+    for (let n=0; n<30 && wr.size<3; n++) { const [, i] = ks[Math.floor(Math.random()*ks.length)]; const alt = pl.slice(0,i) + allK[Math.floor(Math.random()*allK.length)] + pl.slice(i+1); if (alt !== pl) wr.add(alt); }
+    qs.push(mcq("lk","表記 · which kanji?", `<span class="qbig"><u>${esc(JP.toHira(JP.kana(w[0])))}</u></span>`, pl, [...wr]));
+  });
+  pick(N5.words, 6).forEach(w => qs.push(mcq("lk","語彙 · meaning", `<span class="qbig">${ruby(w[0])}</span>`, w[1], pick(N5.words.filter(x => x[1] !== w[1]), 3).map(x => x[1]))));
+  pick(particleQs(), 9).forEach(q => {
+    const toks = q.s.split(" "); toks[q.i] = toks[q.i].slice(0, -q.pt.length) + "（　）";
+    const pool = PARTS.filter(x => x !== q.pt && !(["は","が","も"].includes(q.pt) && ["は","が","も"].includes(x)));
+    qs.push(mcq("lk","文法 · particle", `<span class="qjp">${ruby(toks.join(" "))}</span><br><span class="note">${esc(q.en)}</span>`, q.pt, pick(pool, 3)));
+  });
+  pick(G.filter(p => p.l <= 25).flatMap(p => p.ex).filter(e => e[0].split(" ").length >= 6), 4).forEach(e => {
+    const t = e[0].split(" "); const st = Math.floor(Math.random() * (t.length - 5)); const four = t.slice(st, st + 4);
+    if (new Set(four).size < 4) return;
+    const shown = [...t.slice(0, st), "＿＿", "＿＿", "★", "＿＿", ...t.slice(st + 4)].map(x => x === "＿＿" || x === "★" ? `<b class="slot">${x}</b>` : ruby(x)).join(" ");
+    const o = shuffle(four.slice());
+    qs.push({sec:"lk", type:"文の組み立て · which goes in ★?", prompt:`<span class="qjp">${shown}</span>`, opts:o, ans:o.indexOf(four[2]), ruby:true});
+  });
+  pick(N5.reading, 2).forEach(([t, q, o]) => { const opts = shuffle(o.slice()); qs.push({sec:"lk", type:"読解 · reading", prompt:`<div class="passage">${ruby(t).replace(/\n/g,"<br>")}</div><p class="qjp">${ruby(q)}</p>`, opts, ans:opts.indexOf(o[0]), ruby:true}); });
+  const ls = pick(G.filter(p => p.l <= 25).flatMap(p => p.ex), 6);
+  ls.forEach(e => qs.push(mcq("li","聴解 · what did you hear?", `<button class="play" data-q="${esc(e[0])}">▶ Play</button><button class="play" data-q="${esc(e[0])}" data-slow="1">Slow</button>`, e[1], pick(G.flatMap(p=>p.ex).filter(x => x[1] !== e[1]), 3).map(x => x[1]))));
+  pick(N5.resp, 6).forEach(([q, o]) => { const opts = shuffle(o.slice()); qs.push({sec:"li", type:"即時応答 · best reply", prompt:`<button class="play" data-q="${esc(q)}">▶ Play</button><button class="play" data-q="${esc(q)}" data-slow="1">Slow</button>`, opts, ans:opts.indexOf(o[0]), ruby:true, reveal:q}); });
+  return qs;
+}
+let MOCK = null;
+function known(kind, keys){ const t = JP.dayNum(); return keys.filter(k => { const c = S.srs[kind][k]; return c && c.i >= 7; }).length; }
+function readinessHTML(){
+  const gk = G.filter(p => p.l <= 25).map(p => "g:"+p.id), kk = newPool("k"), wk = newPool("w");
+  const rows = [["N5 grammar (lessons 1–25)", known("g", gk), gk.length], ["N5 kanji words", known("k", kk), kk.length], ["N5 words", known("w", wk), wk.length]];
+  const last = S.mock.slice(-5).reverse();
+  return `<div class="pane"><h2>N5 readiness</h2><p class="note">An item counts as known once you've got it right with a gap of a week or more.</p>
+  ${rows.map(([l,a,b]) => `<div class="bar"><div class="bl"><span>${esc(l)}</span><b>${a} / ${b}</b></div><div class="bt"><i style="width:${b ? Math.round(100*a/b) : 0}%"></i></div></div>`).join("")}
+  <h3>Practice tests</h3>${last.length ? `<table class="conj"><tr><td>Date</td><td>Knowledge + reading / 120 · listening / 60</td></tr>${last.map(m => `<tr><td>${esc(new Date(m.t).toLocaleDateString())}</td><td>${m.lk} · ${m.li} ${m.lk >= 38 && m.li >= 19 && m.lk + m.li >= 80 ? "<b style='color:var(--ok)'>pass level</b>" : "<b style='color:var(--shu)'>not yet</b>"}</td></tr>`).join("")}</table>` : `<p>No practice tests yet.</p>`}
+  <h3>The real test</h3><p>Three papers: vocabulary (20 min), grammar and reading (40 min), listening (30 min). You need 80 of 180 overall, at least 38 of 120 in vocabulary, grammar and reading, and at least 19 of 60 in listening.</p></div>`;
+}
+function renderTestIntro(){
+  cur = null;
+  $("#card").innerHTML = `<div class="meta"><span class="chip k">JLPT N5 practice test</span></div><p class="ask">About 45 questions in the N5 test's formats, new every time.</p>
+  <p>Kanji reading, which kanji, word meaning, particles, sentence order (★), short reading, listening for meaning and choosing the best reply. It takes about 20 minutes. Turn the sound on for the last two sections.</p>
+  <p class="note">These are practice questions made from the app's material, not official JLPT questions, and the real test's scores are scaled, so treat the result as a guide.</p>
+  <div class="row"><button class="btn" id="go">Start a practice test</button></div>`;
+  $("#side").innerHTML = readinessHTML();
+  $("#go").onclick = () => { MOCK = buildMock(); renderMock(false); };
+}
+function renderMock(marked){
+  const secs = [["lk","Vocabulary, grammar and reading"],["li","Listening"]];
+  let n = 0;
+  const body = secs.map(([sc, title]) => `<h2 class="sech">${title}</h2>` + MOCK.map((q, qi) => q.sec !== sc ? "" : `<fieldset class="q ${marked ? (q.pick === q.ans ? "right" : "wrong") : ""}"><legend><span class="qn">${++n}</span> ${esc(q.type)}</legend><div class="qp">${q.prompt}</div>${marked && q.reveal ? `<p class="note">You heard: ${ruby(q.reveal)}</p>` : ""}
+    <div class="opts">${q.opts.map((o, oi) => `<label class="opt ${marked && oi === q.ans ? "is" : ""} ${marked && oi === q.pick && oi !== q.ans ? "no" : ""}"><input type="radio" name="q${qi}" value="${oi}" ${q.pick === oi ? "checked" : ""} ${marked ? "disabled" : ""}><span>${q.ruby || /\[/.test(o) ? ruby(o) : esc(o)}</span></label>`).join("")}</div></fieldset>`).join("")).join("");
+  let head = "";
+  if (marked) {
+    const sc = s => { const q = MOCK.filter(x => x.sec === s); return q.filter(x => x.pick === x.ans).length / (q.length || 1); };
+    const lk = Math.round(120 * sc("lk")), li = Math.round(60 * sc("li")), pass = lk >= 38 && li >= 19 && lk + li >= 80;
+    head = `<div class="score"><div class="stamp ${pass ? "" : "miss"}" style="float:right">${pass ? "合格" : "もう少し"}<small>${pass ? "pass level" : "not yet"}</small></div><p class="ask">${lk + li} / 180</p>
+      <div class="bar"><div class="bl"><span>Vocabulary, grammar and reading</span><b>${lk} / 120</b></div><div class="bt"><i style="width:${lk/1.2}%"></i><em style="left:${38/1.2}%"></em></div></div>
+      <div class="bar"><div class="bl"><span>Listening</span><b>${li} / 60</b></div><div class="bt"><i style="width:${li/.6}%"></i><em style="left:${19/.6}%"></em></div></div>
+      <p class="note">The line on each bar is the minimum for that section. Overall pass mark: 80.</p><div class="row"><button class="btn" id="again">New practice test</button></div></div>`;
+  }
+  $("#card").innerHTML = head + body + (marked ? "" : `<div class="row"><button class="btn" id="mark">Mark my test</button><span class="note" id="unans"></span></div>`);
+  $("#card").querySelectorAll("[data-q]").forEach(b => b.onclick = e => { e.preventDefault(); speak(b.dataset.q, !!b.dataset.slow); });
+  $("#card").querySelectorAll("input[type=radio]").forEach(r => r.onchange = () => { MOCK[+r.name.slice(1)].pick = +r.value; });
+  if (!marked) $("#mark").onclick = () => {
+    const left = MOCK.filter(q => q.pick === undefined).length;
+    if (left && $("#mark").dataset.sure !== "1") { $("#unans").textContent = `${left} unanswered. Press again to mark anyway.`; $("#mark").dataset.sure = "1"; return; }
+    renderMock(true);
+    const sc = s => { const q = MOCK.filter(x => x.sec === s); return q.filter(x => x.pick === x.ans).length / (q.length || 1); };
+    S.mock.push({t: Date.now(), lk: Math.round(120 * sc("lk")), li: Math.round(60 * sc("li"))}); S.mock = S.mock.slice(-30); save(["meta"]);
+    $("#side").innerHTML = readinessHTML(); window.scrollTo({top:0, behavior:"smooth"});
+  };
+  else $("#again").onclick = () => { MOCK = buildMock(); renderMock(false); window.scrollTo({top:0}); };
+}
+
+function applySettings(){}
+
+
+// ---------- standalone extras, backup ----------
+const STANDALONE = !!window.APP_STANDALONE;
+const RECORD = STANDALONE && !!(navigator.mediaDevices && window.MediaRecorder);
+function makeWebSpeech(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
+  let rec = null, st = "idle", stopRes = null; const fin = [], par = [], sts = [];
+  const set = (x, reason) => { st = x; sts.forEach(f => f({state:x, reason})); };
+  return {
+    start(){ return new Promise((res, rej) => {
+      try {
+        rec = new SR(); rec.lang = "ja-JP"; rec.interimResults = true; rec.continuous = true;
+        rec.onstart = () => { set("listening"); res(); };
+        rec.onresult = e => { let interim = ""; for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) fin.forEach(f => f({text:r[0].transcript})); else interim += r[0].transcript; } par.forEach(f => f({text:interim})); };
+        rec.onerror = e => { const code = e.error === "not-allowed" || e.error === "service-not-allowed" ? "not_granted" : e.error === "no-speech" || e.error === "aborted" ? "stopped" : e.error === "language-not-supported" ? "unavailable" : "upstream_error"; if (st === "starting") rej({code}); };
+        rec.onend = () => { par.forEach(f => f({text:""})); set("idle", "stopped"); if (stopRes) { stopRes(); stopRes = null; } };
+        set("starting"); rec.start();
+      } catch(e) { set("idle"); rej({code:"upstream_error"}); }
+    }); },
+    stop(){ return new Promise(r => { if (!rec || st === "idle") return r(); stopRes = r; try { rec.stop(); } catch(e){ r(); } setTimeout(r, 1500); }); },
+    active(){ return st !== "idle"; },
+    onFinal(f){ fin.push(f); }, onPartial(f){ par.push(f); }, onState(f){ sts.push(f); }
+  };
+}
+let mediaRec = null, myClip = null;
+function wireRecord(){
+  const rb = $("#recb"), cb = $("#cmpb"); if (!rb) return;
+  if (myClip) { URL.revokeObjectURL(myClip); myClip = null; }
+  rb.onclick = async () => {
+    if (mediaRec && mediaRec.state === "recording") { mediaRec.stop(); return; }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+      const chunks = []; mediaRec = new MediaRecorder(stream);
+      mediaRec.ondataavailable = e => chunks.push(e.data);
+      mediaRec.onstop = () => { stream.getTracks().forEach(t => t.stop()); myClip = URL.createObjectURL(new Blob(chunks, {type: mediaRec.mimeType})); rb.textContent = "● Record again"; cb.hidden = false; };
+      mediaRec.start(); rb.textContent = "■ Stop recording";
+    } catch(e) { rb.textContent = "Microphone blocked"; rb.disabled = true; }
+  };
+  cb.onclick = () => { if (!myClip) return; const a = new Audio(myClip); speak(cur.target, false, () => setTimeout(() => a.play().catch(()=>{}), 350)); };
+}
+function backupJSON(){ return JSON.stringify({app:"jp-practice", v:1, saved:new Date().toISOString(), S}); }
+function wireBackup(){
+  const msg = t => $("#bk-msg").textContent = t;
+  $("#bk-copy").onclick = () => navigator.clipboard.writeText(backupJSON()).then(() => msg("Copied. Paste it into the other app's Import box."), () => { $("#bk-text").value = backupJSON(); $("#bk-text").select(); msg("Couldn't copy automatically: it's in the box below, select all and copy."); });
+  if ($("#bk-save")) $("#bk-save").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([backupJSON()], {type:"application/json"})); a.download = "japanese-practice-backup-" + new Date().toLocaleDateString("en-CA") + ".json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); msg("Backup saved to your downloads."); };
+  $("#bk-file").onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { $("#bk-text").value = t; msg("File loaded. Press Import to replace your progress with it."); }); };
+  $("#bk-imp").onclick = () => {
+    let j; try { j = JSON.parse($("#bk-text").value); } catch(e) { return msg("That doesn't look like a progress backup."); }
+    if (!j || j.app !== "jp-practice" || !j.S || !j.S.srs) return msg("That doesn't look like a progress backup.");
+    const n = Object.values(j.S.srs).reduce((a, c) => a + Object.keys(c || {}).length, 0);
+    if ($("#bk-imp").dataset.sure !== "1") { $("#bk-imp").dataset.sure = "1"; $("#bk-imp").textContent = `Replace my progress with ${n} items`; return msg("This replaces the progress in this app. Press again to confirm."); }
+    S = merge(j.S); save(); renderSettings(); renderStats(); $("#bk-msg").textContent = `Imported ${n} items.`;
+  };
+}
+// ---------- boot ----------
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => startMode(b.dataset.m));
+async function boot(){
+  loadLocal();
+  try {
+    const [g, v, p, n5] = await Promise.all(["grammar.json","verbs.json","phrases.json","n5.json"].map(f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); })));
+    G = g; P = p; N5 = n5; G.forEach(x => GI[x.id] = x);
+    V = v; V.map((x,i)=>[i, Object.values(x[5]||{}).reduce((a,b)=>a+b,0)]).sort((a,b)=>b[1]-a[1]).forEach(([i],r) => V[i].rank = r);
+  } catch(e) { $("#card").innerHTML = `<p class="hint">Couldn't load the practice data. Reload the page to try again.</p>`; return; }
+  startMode("today");
+  if (STANDALONE) { wireDict(makeWebSpeech()); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){} if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{}); }
+  else if (window.claude && claude.use) {
+    claude.use("dictation").then(d => wireDict(d)).catch(()=>{});
+    claude.use("tts").then(t => { tts = t; }).catch(()=>{});
+    connectStore().catch(()=>{});
+  }
+}
+function wireDict(d){ dict = d; if (d) { d.onFinal(({text}) => { const a = $("#ans"); if (a) a.value = (a.value + text).replace(/^\s+/,""); }); d.onPartial(({text}) => { const g = $("#ghost"); if (g) g.textContent = text; }); d.onState(({state}) => { const m = $("#mic"); if (m) m.classList.toggle("on", state !== "idle"); }); if (cur && !answered) { const m = $("#mic"); if (m) { m.hidden = false; $("#miclabel").textContent = "Tap the red button and speak, then Check."; } } } }
+boot();
+}
+</script>
+</body>
+</html>

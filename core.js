@@ -1,0 +1,112 @@
+/* Core logic: furigana, answer checking, spaced repetition. No DOM. */
+(function (root) {
+  const BLK = /([0-9０-９々一-鿿㐀-䶿ヶ〆]+)\[([^\]]+)\]/g;
+  const PUNCT = /[\s　。、，,．.！!？?「」『』（）()・…〜~]/g;
+
+  // "食[た]べる" -> [{t:"食",r:"た"},{t:"べる"}]
+  function parse(s) {
+    const out = []; let last = 0; let m;
+    s = String(s).replace(/<br\s*\/?>/g, " / ");
+    BLK.lastIndex = 0;
+    while ((m = BLK.exec(s))) {
+      if (m.index > last) out.push({ t: s.slice(last, m.index) });
+      out.push({ t: m[1], r: m[2] });
+      last = m.index + m[0].length;
+    }
+    if (last < s.length) out.push({ t: s.slice(last) });
+    return out;
+  }
+  const plain = s => parse(s).map(p => p.t).join("");
+  const kana = s => parse(s).map(p => p.r || p.t).join("");
+
+  const toHira = s => s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+  const wide = s => s.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+  // Kanji spellings speech recognisers like to use for words written in kana.
+  const ALIAS = [
+    [/一緒/g, "いっしょ"], [/下さい/g, "ください"], [/分か/g, "わか"], [/美味し/g, "おいし"],
+    [/綺麗/g, "きれい"], [/沢山/g, "たくさん"], [/有難う/g, "ありがとう"], [/何処/g, "どこ"],
+    [/誰/g, "だれ"], [/色々/g, "いろいろ"], [/鞄/g, "かばん"], [/煙草/g, "たばこ"], [/箸/g, "はし"],
+    [/林檎/g, "りんご"], [/出来/g, "でき"], [/事/g, "こと"], [/(^|[^0-9一-鿿])時/g, "$1とき"],
+    [/方が/g, "ほうが"], [/良い/g, "いい"], [/良か/g, "よか"], [/良く/g, "よく"], [/居/g, "い"],
+    [/有り/g, "あり"], [/無い/g, "ない"], [/無かっ/g, "なかっ"], [/成り/g, "なり"], [/成っ/g, "なっ"],
+    [/貰/g, "もら"], [/呉れ/g, "くれ"], [/上げ/g, "あげ"], [/頂/g, "いただ"], [/仕舞/g, "しま"],
+    [/て置/g, "てお"], [/で置/g, "でお"], [/位/g, "ぐらい"], [/等/g, "など"], [/迄/g, "まで"],
+    [/御免/g, "ごめん"], [/御願い/g, "おねがい"], [/お願い/g, "おねがい"], [/又/g, "また"],
+    [/掛け/g, "かけ"], [/付い/g, "つい"], [/遣っ/g, "やっ"], [/中々/g, "なかなか"], [/是非/g, "ぜひ"],
+    [/余り/g, "あまり"], [/迚も/g, "とても"], [/少しも/g, "すこしも"], [/直ぐ/g, "すぐ"]
+  ];
+  function normRec(s) {
+    s = wide(String(s)).replace(PUNCT, "");
+    for (const [re, to] of ALIAS) s = s.replace(re, to);
+    return toHira(s);
+  }
+
+  // Units the answer is matched against: a furigana block may be said as kanji or kana.
+  function units(target) {
+    const u = [];
+    for (const p of parse(target)) {
+      if (p.r) {
+        const k = toHira(wide(p.t)), r = toHira(p.r);
+        u.push({ t: p.t, r: p.r, alts: [k, r], w: r.length });
+      } else {
+        for (const ch of p.t) {
+          const n = toHira(wide(ch));
+          if (PUNCT.test(ch)) { PUNCT.lastIndex = 0; u.push({ t: ch, alts: [], w: 0, punct: true }); continue; }
+          PUNCT.lastIndex = 0;
+          u.push({ t: ch, alts: [n], w: 1 });
+        }
+      }
+    }
+    return u;
+  }
+
+  // Edit-distance alignment between what was said/typed and the target.
+  function check(said, target) {
+    const R = normRec(said), U = units(target);
+    const n = R.length, m = U.length, INF = 1e9;
+    const dp = Array.from({ length: n + 1 }, () => new Float64Array(m + 1).fill(INF));
+    const bk = Array.from({ length: n + 1 }, () => new Array(m + 1));
+    dp[0][0] = 0;
+    const relax = (i, j, c, from) => { if (c < dp[i][j]) { dp[i][j] = c; bk[i][j] = from; } };
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {
+      const c = dp[i][j]; if (c >= INF) continue;
+      if (j < m) {
+        const u = U[j];
+        if (u.punct) { relax(i, j + 1, c, [i, j, "ok"]); continue; }
+        for (const a of u.alts) if (a && R.startsWith(a, i)) relax(i + a.length, j + 1, c, [i, j, "ok"]);
+        relax(i, j + 1, c + u.w, [i, j, "miss"]);
+        const mx = Math.max(1, ...u.alts.map(a => a.length));
+        for (let k = 1; k <= mx && i + k <= n; k++) relax(i + k, j + 1, c + Math.max(u.w, 1) * (u.w > 1 ? 0.5 : 1) + (u.w > 1 ? Math.abs(k - u.w) * 0.5 : 0), [i, j, "miss"]);
+      }
+      if (i < n) relax(i + 1, j, c + 1, [i, j, "extra"]);
+    }
+    const marks = new Array(m).fill("ok"); let extra = 0;
+    let i = n, j = m;
+    while (i > 0 || j > 0) {
+      const b = bk[i][j]; if (!b) break;
+      if (b[2] === "extra") extra++; else marks[b[1]] = b[2];
+      i = b[0]; j = b[1];
+    }
+    const total = U.reduce((s, u) => s + u.w, 0) || 1;
+    const score = Math.max(0, 1 - dp[n][m] / total);
+    return { score, marks, units: U, heard: said, extra };
+  }
+
+  // ---- Spaced repetition (simplified SM-2) ----
+  function dayNum(d) { d = d || new Date(); return Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 864e5); }
+  function grade(card, g, today) {
+    card = Object.assign({ i: 0, e: 2.5, r: 0, l: 0, s: 0 }, card || {});
+    card.s++;
+    if (g === "again") { card.l++; card.r = 0; card.i = 0; card.e = Math.max(1.3, card.e - 0.2); card.d = today; card.miss = 1; }
+    else {
+      let i = card.r === 0 ? 1 : card.r === 1 ? 3 : Math.round(card.i * card.e);
+      if (g === "hard") { i = Math.max(1, Math.round((card.i || 1) * 1.2)); card.e = Math.max(1.3, card.e - 0.15); }
+      if (g === "easy") { i = Math.round(Math.max(i, 2) * 1.4); card.e += 0.15; }
+      card.r++; card.i = Math.max(1, i); card.d = today + card.i; card.miss = 0;
+    }
+    return card;
+  }
+
+  const api = { parse, plain, kana, normRec, units, check, dayNum, grade, toHira };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.JP = api;
+})(this);
