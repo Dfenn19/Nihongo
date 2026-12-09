@@ -199,6 +199,8 @@ details.fold>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 .qcard b{display:block;font-size:19px}.qcard span{color:var(--mute);font-size:14px}
 .dots{display:flex;gap:5px;margin:-4px 0 14px}.dots i{width:22px;height:5px;border-radius:3px;background:var(--line)}.dots i.d{background:var(--ai)}.dots i.on{background:var(--shu)}
 button.opt{background:var(--bg);text-align:left;width:100%}
+#toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;max-width:min(92vw,480px);font-size:15px;transition:.25s;z-index:10}
+#toast.show{opacity:1;transform:translate(-50%,0)}
 </style>
 
 <script src="core.js"></script>
@@ -263,15 +265,41 @@ async function connectStore(){
 }
 
 // ---------- audio ----------
-function pickVoice(){ try { const vs = speechSynthesis.getVoices(); jaVoice = vs.find(v => /^ja/i.test(v.lang) && /google/i.test(v.name)) || vs.find(v => /^ja/i.test(v.lang)) || null; } catch(e){} }
-if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+let voiceCount = 0, liveUtter = null;
+function pickVoice(){ try { const vs = speechSynthesis.getVoices(); voiceCount = vs.length; const ja = vs.filter(v => /^ja/i.test(v.lang.replace("_","-"))); jaVoice = ja.find(v => v.localService && /google/i.test(v.name)) || ja.find(v => /google/i.test(v.name)) || ja.find(v => v.localService) || ja[0] || null; } catch(e){} }
+if ("speechSynthesis" in window) { pickVoice(); try { speechSynthesis.addEventListener("voiceschanged", pickVoice); } catch(e){ speechSynthesis.onvoiceschanged = pickVoice; } }
+function speakBrowser(text, slow, then){
+  const ss = window.speechSynthesis;
+  const go = () => {
+    const u = new SpeechSynthesisUtterance(text);
+    if (jaVoice) u.voice = jaVoice;
+    u.lang = jaVoice ? jaVoice.lang : "ja-JP"; u.rate = slow ? .65 : .95; u.volume = 1;
+    let started = false;
+    u.onstart = () => { started = true; };
+    u.onend = () => { liveUtter = null; if (then) then(); };
+    u.onerror = e => { liveUtter = null; if (e.error !== "interrupted" && e.error !== "canceled") toast("Audio didn't play (" + e.error + "). See Settings → Test audio."); };
+    liveUtter = u; // keep a reference so Chrome doesn't drop it
+    try { ss.resume(); } catch(e){}
+    ss.speak(u);
+    setTimeout(() => { if (!started && liveUtter === u && !ss.speaking) toast("No sound? Check your media volume, then Settings → Test audio."); }, 2500);
+  };
+  // On Android, speaking straight after cancel() is often silently dropped.
+  if (ss.speaking || ss.pending) { ss.cancel(); setTimeout(go, 150); } else go();
+}
 function speak(s, slow, then){
   const text = speakText(s); slow = slow ?? S.set.slow;
-  if (jaVoice) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.voice = jaVoice; u.lang = "ja-JP"; u.rate = slow ? .65 : .95; if (then) u.onend = then; speechSynthesis.speak(u); return; } catch(e){} }
+  if (!jaVoice) pickVoice();
+  if (tts && !jaVoice) { tts.speak(text, {language:"ja", rate: slow ? .7 : 1}).then(() => then && then()).catch(()=>{}); return; }
+  if ("speechSynthesis" in window) { try { speakBrowser(text, slow, then); return; } catch(e){} }
   if (tts) { tts.speak(text, {language:"ja", rate: slow ? .7 : 1}).then(() => then && then()).catch(()=>{}); return; }
-  toast("No Japanese voice is available in this browser. Open the page in Chrome to hear audio.");
+  toast("This browser can't play Japanese audio. Open the app in Chrome.");
 }
-function toast(msg){ const h = $("#ghost"); if (h) h.textContent = msg; }
+function audioReport(){
+  pickVoice();
+  if (!("speechSynthesis" in window)) return "This browser has no speech output.";
+  return jaVoice ? `Japanese voice: ${jaVoice.name} (${jaVoice.lang}${jaVoice.localService ? ", on device" : ", online"}). ${voiceCount} voices in total.` : `No Japanese voice listed (${voiceCount} voices found). The app will still ask your phone to speak Japanese; if it stays silent, install Japanese voice data (see below).`;
+}
+function toast(msg){ const h = $("#ghost"); if (h && h.offsetParent) { h.textContent = msg; return; } let t = $("#toast"); if (!t) { t = document.createElement("div"); t.id = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); } t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 6000); }
 
 // ---------- items ----------
 const kindOf = k => k[0];
@@ -474,6 +502,8 @@ function renderSettings(){
     <label for="s-furi">Show furigana on answers<input id="s-furi" type="checkbox" ${s.furi?"checked":""}></label>
     <label for="s-auto">Play audio automatically<input id="s-auto" type="checkbox" ${s.autoplay?"checked":""}></label>
     <label for="s-slow">Slow audio by default<input id="s-slow" type="checkbox" ${s.slow?"checked":""}></label>
+    <div class="pane" style="background:var(--panel)"><b>Test audio</b><p class="note" style="margin:4px 0 10px" id="au-rep"></p><div class="row" style="margin-top:0"><button class="btn ghostb" id="au-test">▶ Play 「こんにちは。日本語の練習をしましょう。」</button></div>
+      <details class="fold"><summary>Still silent?</summary><p>Turn up the <b>media</b> volume (not the ringer). Then on the phone open <b>Settings → System → Languages → Text-to-speech output</b>, choose <b>Speech Services by Google</b>, open its settings, then <b>Install voice data</b> and download <b>Japanese</b>. The menu names can differ slightly between Android versions.</p></details></div>
     <div class="pane" style="background:var(--panel)"><b>Back up or move your progress</b><p class="note" style="margin:4px 0 10px">Copy your progress here and paste it into the other version of the app (or keep it somewhere safe).</p>
       <div class="row" style="margin-top:0"><button class="btn ghostb" id="bk-copy">Copy progress</button>${STANDALONE ? `<button class="btn ghostb" id="bk-save">Save backup file</button>` : ""}<label class="btn ghostb" style="display:inline-flex;align-items:center">Open backup file<input type="file" id="bk-file" accept=".json,application/json" hidden></label></div>
       <textarea id="bk-text" class="search" style="min-height:90px;margin-top:10px;padding:10px;font-size:14px" placeholder="…or paste copied progress here"></textarea>
@@ -483,6 +513,8 @@ function renderSettings(){
   const bind = (id, key, num) => $(id).onchange = e => { s[key] = e.target.type === "checkbox" ? e.target.checked : num ? Math.max(0, +e.target.value||0) : e.target.value; save(["meta"]); renderStats(); };
   bind("#s-lesson","lesson",1); bind("#s-newg","newg",1); bind("#s-newv","newv",1); bind("#s-newp","newp",1); bind("#s-newd","newd",1); bind("#s-neww","neww",1); bind("#s-newk","newk",1); bind("#s-furi","furi"); bind("#s-auto","autoplay"); bind("#s-slow","slow");
   wireBackup();
+  $("#au-rep").textContent = audioReport();
+  $("#au-test").onclick = () => { speak("こんにちは。日本語[にほんご]の練習[れんしゅう]をしましょう。", false); setTimeout(() => $("#au-rep").textContent = audioReport(), 600); };
   $("#reset").onclick = () => { $("#rc").innerHTML = ` <button class="btn" id="rc2" style="background:var(--shu);border-color:var(--shu)">Yes, clear everything</button>`; $("#rc2").onclick = () => { S.srs = {g:{},v:{},p:{},d:{},w:{},k:{}}; S.day = {n:0}; S.mock = []; S.log = {}; S.quiz = []; save(); done = 0; startMode("today"); }; };
 }
 // ---------- N5 mock test ----------
