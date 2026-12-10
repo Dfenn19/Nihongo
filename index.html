@@ -293,8 +293,25 @@ function speakBrowser(text, slow, then){
   // On Android, speaking straight after cancel() is often silently dropped.
   if (ss.speaking || ss.pending) { ss.cancel(); setTimeout(() => attempt(0), 150); } else attempt(0);
 }
+let CLIPS = null, curClip = null;
+function fnv(s){ let h = 0x811c9dc5; for (const b of new TextEncoder().encode(s)) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, "0"); }
+function playClip(text, slow, then){
+  if (!CLIPS || S.set.voice === "phone") return false;
+  const id = fnv(text); if (!CLIPS.has(id)) return false;
+  try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch(e){}
+  if (curClip) { curClip.pause(); curClip = null; }
+  const a = new Audio("audio/" + id + ".mp3"); a.preservesPitch = true; a.playbackRate = slow ? .75 : 1;
+  a.onended = () => { if (curClip === a) curClip = null; if (then) then(); };
+  curClip = a;
+  a.play().catch(() => { curClip = null; if (!navigator.onLine) toast("This recording isn't saved for offline use yet. Settings → Download all audio."); else speakPhone(text, slow, then); });
+  return true;
+}
 function speak(s, slow, then){
   const text = speakText(s); slow = slow ?? S.set.slow;
+  if (playClip(text, slow, then)) return;
+  speakPhone(text, slow, then);
+}
+function speakPhone(text, slow, then){
   if (!jaVoice) pickVoice();
   if (tts && !jaVoice) { tts.speak(text, {language:"ja", rate: slow ? .7 : 1}).then(() => then && then()).catch(()=>{}); return; }
   if ("speechSynthesis" in window) { try { speakBrowser(text, slow, then); return; } catch(e){} }
@@ -303,6 +320,7 @@ function speak(s, slow, then){
 }
 function audioReport(){
   pickVoice();
+  if (CLIPS && S.set.voice !== "phone") return `Using the app's own recordings (${CLIPS.size} clips). Sentences without a recording use the phone's voice.`;
   if (!("speechSynthesis" in window)) return "This browser has no speech output.";
   const using = voiceMode ? (voiceMode.voice ? `Last played with: ${voiceMode.voice}.` : "Last played with the phone's default Japanese voice.") : "";
   return jaVoice ? `Japanese voices found: ${jaVoices.length} (first: ${jaVoice.name}, ${normLang(jaVoice.lang)}). ${voiceCount} voices in total. ${using}` : `No Japanese voice listed (${voiceCount} voices found). The app will still ask your phone to speak Japanese; if it stays silent, install Japanese voice data (see below).`;
@@ -510,7 +528,7 @@ function renderSettings(){
     <label for="s-furi">Show furigana on answers<input id="s-furi" type="checkbox" ${s.furi?"checked":""}></label>
     <label for="s-auto">Play audio automatically<input id="s-auto" type="checkbox" ${s.autoplay?"checked":""}></label>
     <label for="s-slow">Slow audio by default<input id="s-slow" type="checkbox" ${s.slow?"checked":""}></label>
-    <div class="pane" style="background:var(--panel)"><b>Test audio</b><p class="note" style="margin:4px 0 10px" id="au-rep"></p><div class="row" style="margin-top:0"><button class="btn ghostb" id="au-test">▶ Play 「こんにちは。日本語の練習をしましょう。」</button></div>
+    <div class="pane" style="background:var(--panel)"><b>Test audio</b>${STANDALONE ? `<label for="s-voice" style="margin-top:8px">Voice<select id="s-voice" style="width:auto"><option value="clips" ${s.voice !== "phone" ? "selected" : ""}>App recordings</option><option value="phone" ${s.voice === "phone" ? "selected" : ""}>Phone's voice</option></select></label>` : ""}<p class="note" style="margin:4px 0 10px" id="au-rep"></p><div class="row" style="margin-top:0"><button class="btn ghostb" id="au-test">▶ Play 「こんにちは。日本語の練習をしましょう。」</button>${STANDALONE ? `<button class="btn ghostb" id="au-dl">Download all audio for offline (40 MB)</button>` : ""}</div>
       <details class="fold"><summary>Still silent?</summary><p>Turn up the <b>media</b> volume (not the ringer). Then on the phone open <b>Settings → System → Languages → Text-to-speech output</b>, choose <b>Speech Services by Google</b>, open its settings, then <b>Install voice data</b> and download <b>Japanese</b>. The menu names can differ slightly between Android versions.</p></details></div>
     <div class="pane" style="background:var(--panel)"><b>Back up or move your progress</b><p class="note" style="margin:4px 0 10px">Copy your progress here and paste it into the other version of the app (or keep it somewhere safe).</p>
       <div class="row" style="margin-top:0"><button class="btn ghostb" id="bk-copy">Copy progress</button>${STANDALONE ? `<button class="btn ghostb" id="bk-save">Save backup file</button>` : ""}<label class="btn ghostb" style="display:inline-flex;align-items:center">Open backup file<input type="file" id="bk-file" accept=".json,application/json" hidden></label></div>
@@ -522,6 +540,14 @@ function renderSettings(){
   bind("#s-lesson","lesson",1); bind("#s-newg","newg",1); bind("#s-newv","newv",1); bind("#s-newp","newp",1); bind("#s-newd","newd",1); bind("#s-neww","neww",1); bind("#s-newk","newk",1); bind("#s-furi","furi"); bind("#s-auto","autoplay"); bind("#s-slow","slow");
   wireBackup();
   $("#au-rep").textContent = audioReport();
+  if ($("#s-voice")) $("#s-voice").onchange = e => { s.voice = e.target.value; save(["meta"]); $("#au-rep").textContent = audioReport(); };
+  if ($("#au-dl")) $("#au-dl").onclick = async () => {
+    const b = $("#au-dl"); if (!CLIPS || !window.caches) return; b.disabled = true;
+    const ids = [...CLIPS], keys = await caches.keys(), c = await caches.open(keys.find(k => k.startsWith("jp-practice-")) || "jp-practice-audio");
+    let n = 0, bad = 0;
+    for (let i = 0; i < ids.length; i += 12) { await Promise.all(ids.slice(i, i + 12).map(id => c.match("audio/" + id + ".mp3").then(hit => hit || c.add("audio/" + id + ".mp3")).catch(() => bad++))); n = Math.min(ids.length, i + 12); b.textContent = `Downloading… ${n} / ${ids.length}`; }
+    b.textContent = bad ? `Done, ${bad} failed: press again to retry` : "All audio saved for offline"; b.disabled = !bad;
+  };
   $("#au-test").onclick = () => { speak("こんにちは。日本語[にほんご]の練習[れんしゅう]をしましょう。", false); setTimeout(() => $("#au-rep").textContent = audioReport(), 600); };
   $("#reset").onclick = () => { $("#rc").innerHTML = ` <button class="btn" id="rc2" style="background:var(--shu);border-color:var(--shu)">Yes, clear everything</button>`; $("#rc2").onclick = () => { S.srs = {g:{},v:{},p:{},d:{},w:{},k:{}}; S.day = {n:0}; S.mock = []; S.log = {}; S.quiz = []; save(); done = 0; startMode("today"); }; };
 }
@@ -820,7 +846,7 @@ async function boot(){
     V = v; V.map((x,i)=>[i, Object.values(x[5]||{}).reduce((a,b)=>a+b,0)]).sort((a,b)=>b[1]-a[1]).forEach(([i],r) => V[i].rank = r);
   } catch(e) { $("#card").innerHTML = `<p class="hint">Couldn't load the practice data. Reload the page to try again.</p>`; return; }
   startMode("today");
-  if (STANDALONE) { wireDict(makeWebSpeech()); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){} if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{}); }
+  if (STANDALONE) { fetch("audio/index.json").then(r => r.ok ? r.json() : null).then(a => { if (a) CLIPS = new Set(a); }).catch(()=>{}); wireDict(makeWebSpeech()); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){} if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{}); }
   else if (window.claude && claude.use) {
     claude.use("dictation").then(d => wireDict(d)).catch(()=>{});
     claude.use("tts").then(t => { tts = t; }).catch(()=>{});
