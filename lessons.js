@@ -104,6 +104,40 @@
 .lx-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:10px}
 .lx-row button{min-height:50px;border-radius:12px;padding:0 18px;font-weight:700;border:1.5px solid var(--ink);background:var(--bg)}
 .lx-row button.pri{background:var(--ink);color:var(--bg)}
+
+.lx-goal{border:1.5px solid var(--line);border-radius:18px;padding:14px 16px;margin:14px 0 4px}
+.lx-goal h3{margin:0;font-size:19px}
+.lx-goal .sub{color:var(--mute);font-size:14px;margin:2px 0 10px}
+.lx-today{display:flex;align-items:center;gap:12px;margin:8px 0 12px}
+.lx-today .lx-prog{height:14px}
+.lx-today b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.lx-path{display:grid;gap:10px}
+.lx-path .row{display:grid;grid-template-columns:7.5em 1fr auto;gap:10px;align-items:center;font-size:14px}
+.lx-seg{display:flex;height:12px;border-radius:999px;overflow:hidden;background:var(--line)}
+.lx-seg i{display:block;height:100%}
+.lx-seg .a{background:var(--ok)}.lx-seg .c{background:color-mix(in srgb,var(--ok) 35%,var(--bg))}
+.lx-key{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:8px}
+.lx-key span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--k)}
+.lx-pace{margin:10px 0 0;font-size:15px}
+.lx-form{display:grid;gap:14px;margin-top:6px}
+.lx-form label{font-weight:700;font-size:15px}
+.lx-seg-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.lx-seg-btns button{min-height:46px;padding:0 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-weight:700}
+.lx-seg-btns button.on{border-color:var(--ai);background:var(--ai-soft);color:var(--ai)}
+.lx-form input[type=date]{min-height:46px;border-radius:12px;border:1.5px solid var(--line);padding:0 12px;font:inherit;background:var(--bg);color:var(--ink);margin-top:6px}
+.lx-cbtn.ref{border-color:var(--ai);background:var(--ai-soft)}
+.lx-cbtn .badge{float:right;font-size:12px;font-weight:800;border-radius:999px;padding:2px 9px;background:var(--ai);color:#fff}
+.lx-link{border:0;background:none;color:var(--ai);font-weight:700;padding:4px 0;min-height:36px}
+.lx-sh .sent{font-size:clamp(24px,5vw,30px);line-height:1.9;margin:6px 0}
+.lx-sh .sent.hide{filter:blur(9px);user-select:none}
+.lx-mic{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:64px;border-radius:16px;border:0;background:var(--shu);color:#fff;font-size:19px;font-weight:800;margin:10px 0 4px}
+.lx-mic.on{animation:lxpulse 1.2s infinite}
+@keyframes lxpulse{50%{box-shadow:0 0 0 10px color-mix(in srgb,var(--shu) 25%,transparent)}}
+.lx-heard{color:var(--mute);min-height:1.5em;margin:4px 0}
+.lx-sh .x{color:var(--shu);text-decoration:underline wavy;text-underline-offset:5px}
+.lx-self{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.lx-self button{min-height:52px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-weight:700}
+.lx-toggle{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--mute);margin:4px 0 0}
 `;
   document.head.appendChild(st);
 
@@ -229,11 +263,14 @@
     const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i).map(tile).join("");
     $("#card").innerHTML = `<div class="lx-hero"><div><h2>Lessons</h2><p>Learn each Minna no Nihongo lesson, then do its homework. Every answer gets explained.</p></div>
       <div class="lx-pills"><span class="lx-pill">${S.xp || 0} XP</span><span class="lx-pill">${streak()} day streak</span></div></div>
-      <p class="lx-sec" style="margin-top:14px">Your class</p><div class="lx-cont" style="margin-top:0">${cont}</div>
+      ${goalHTML()}
+      <p class="lx-sec" style="margin-top:14px">Your class</p><div class="lx-cont" style="margin-top:0">${cont}${refBtnHTML()}</div>
       <p class="lx-sec">N5 · lessons 1 to 25</p><div class="lx-grid">${range(1, 25)}</div>
       <p class="lx-sec">N4 · lessons 26 to 50</p><div class="lx-grid">${range(26, 50)}</div>
       <p class="lx-note">A blue dot means the lesson has a full homework set. Your class is at lesson ${now}; change it in Settings → Grammar up to lesson.</p>`;
     $("#card").querySelectorAll("[data-l]").forEach(b => b.onclick = () => lesson(+b.dataset.l));
+    const gb = $("#lx-goal-edit"); if (gb) gb.onclick = goalForm;
+    const rb = $("#lx-ref"); if (rb) rb.onclick = startRefresher;
   }
 
   function lesson(l) {
@@ -246,9 +283,10 @@
       <div class="lx-acts">
         <button class="lx-act" data-go="learn"><b>${d.lr ? "Learn it again" : "Learn it"}</b><span>Each grammar point explained, then ${lrN} quick questions with feedback</span></button>
         <button class="lx-act alt" data-go="hw"><b>Homework</b><span>${hwN} questions${hasHW(l) ? ", written for this lesson" : ""} · scored with stars</span></button>
+        <button class="lx-act alt" data-go="sh"><b>Shadowing</b><span>Hear a sentence from this lesson, say it back, and see what you got right</span></button>
       </div>`;
     $("#lx-home").onclick = home;
-    $("#card").querySelectorAll("[data-go]").forEach(b => b.onclick = () => start(l, b.dataset.go));
+    $("#card").querySelectorAll("[data-go]").forEach(b => b.onclick = () => b.dataset.go === "sh" ? shadow(l) : start(l, b.dataset.go));
     window.scrollTo({ top: 0 });
   }
 
@@ -285,7 +323,7 @@
 
   function quit() {
     if (R && R.i > 0 && R.xp) { saveXP(R.xp); R.xp = 0; A.save(["meta"]); }
-    lesson(R.l);
+    if (R.l) lesson(R.l); else home();
   }
 
   // ---- intro card ----
@@ -450,7 +488,7 @@
 
   // ---- end of lesson ----
   function finish() {
-    const S = A.S, l = R.l, d = store()[l] = store()[l] || {};
+    const S = A.S, l = R.l, d = l ? (store()[l] = store()[l] || {}) : {};
     const pct = R.scored ? Math.round(100 * R.right / R.scored) : 100;
     const earned = R.kind === "learn" ? (pct >= 90 ? 2 : 1) : pct >= 90 ? 3 : pct >= 70 ? 2 : 1;
     const bonus = R.kind === "hw" && pct === 100 ? 30 : 20;
@@ -458,6 +496,7 @@
     d.n = (d.n || 0) + 1; d.d = A.rollDay();
     if (R.kind === "learn") d.lr = 1;
     if (R.kind === "hw") { d.b = Math.max(d.b || 0, pct); d.s = Math.max(d.s || 0, earned); d.lr = 1; }
+    if (R.kind === "refresh") S.ref = { d: A.rollDay(), b: pct, n: ((S.ref && S.ref.n) || 0) + 1 };
     // Grammar points you missed come back in the Grammar reviews today.
     const t = A.rollDay();
     R.missedPts.forEach(id => { const k = "g:" + id, c = S.srs.g[k]; if (c) c.d = Math.min(c.d, t); else S.srs.g[k] = JP.grade(null, "again", t); });
@@ -468,15 +507,15 @@
       if (q.t === "choice") return `<li><div class="jp" lang="ja">${ruby(sayable(fill(q.it)))}</div><div class="why">${esc(q.it.ok)}</div></li>`;
       return `<li><div class="jp" lang="ja">${ruby(q.e[0])}</div><div class="why">${esc(q.e[1])} · ${esc(JP.plain(q.p.t))}</div></li>`;
     }).join("")}</ul>` : "";
-    const nextL = Math.min(50, l + 1);
+    const nextL = Math.min(50, (l || 0) + 1);
     $("#card").innerHTML = `<div class="lx-end">
       ${shownStars ? `<div class="lx-stars" aria-label="${shownStars} stars">${stars(shownStars)}</div>` : `<div class="lx-stars" style="color:var(--ok)">✓</div>`}
-      <h2 style="margin:4px 0">${R.kind === "learn" ? `Lesson ${l} learnt` : `Lesson ${l} homework done`}</h2><p>${msg}</p>
+      <h2 style="margin:4px 0">${R.kind === "learn" ? `Lesson ${l} learnt` : R.kind === "refresh" ? "Refresher done" : R.kind === "redo" ? "Mistakes redone" : `Lesson ${l} homework done`}</h2><p>${msg}</p>
       <div class="lx-tiles"><div><b>${pct}%</b><span>right first time</span></div><div><b>+${R.xp}</b><span>XP</span></div><div><b>${R.best}</b><span>best streak</span></div></div>
       ${missHTML}
       ${R.missedPts.size ? `<p class="lx-note">The grammar points you missed have been added to today's Grammar reviews.</p>` : ""}
       <div class="lx-row">
-        ${R.kind === "learn" ? `<button class="pri" data-x="hw">Do the homework</button>` : R.miss.length ? `<button class="pri" data-x="redo">Redo the ${R.miss.length} I missed</button>` : `<button class="pri" data-x="next">Lesson ${nextL}</button>`}
+        ${R.kind === "learn" ? `<button class="pri" data-x="hw">Do the homework</button>` : R.miss.length ? `<button class="pri" data-x="redo">Redo the ${R.miss.length} I missed</button>` : l ? `<button class="pri" data-x="next">Lesson ${nextL}</button>` : ""}
         ${R.kind === "hw" ? `<button data-x="again">New homework set</button>` : ""}
         <button data-x="home">All lessons</button></div></div>`;
     const miss = R.miss;
@@ -491,5 +530,190 @@
     window.scrollTo({ top: 0 });
   }
 
-  window.LESSONS = { open, lesson, _seq: { learnSeq, hwSeq, loadData } };
+  // ---------- goal and N5/N4 path ----------
+  const MS = 864e5;
+  const dayOf = iso => { const [y, m, d] = iso.split("-").map(Number); return JP.dayNum(new Date(y, m - 1, d)); };
+  const fmtDay = n => new Date(n * MS).toLocaleDateString(undefined, { timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  const fmtShort = n => new Date(n * MS).toLocaleDateString(undefined, { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
+  function todayCount() { const e = (A.S.log || {})[A.rollDay()]; return A.dayTotal(e) + ((e && e.sh) || 0); }
+  function lessonDone(l) { const d = store()[l]; return !!(d && (d.lr || d.s)); }
+  function pathRows() {
+    const now = classLesson(), N5 = A.N5 || {}, kn = A.knownNow ? A.knownNow() : { w: 0, k: 0 };
+    const seg = (a, b) => { let app = 0, cls = 0; for (let l = a; l <= b; l++) { if (lessonDone(l)) app++; else if (l <= now) cls++; } return { app, cls, n: b - a + 1 }; };
+    return { n5: seg(1, 25), n4: seg(26, 50), w: [kn.w || 0, (N5.words || []).length], k: [kn.k || 0, (N5.kanji || []).length] };
+  }
+  function bar(app, cls, n) { return `<div class="lx-seg"><i class="a" style="width:${100 * app / n}%"></i><i class="c" style="width:${100 * cls / n}%"></i></div>`; }
+  function goalHTML() {
+    const g = A.S.goal;
+    if (!g) return `<div class="lx-goal"><h3>Set your goal</h3><p class="sub">Pick N5 or N4, your test date and how much to do each day. The app then shows how you're tracking.</p><button class="lx-go next" id="lx-goal-edit">Set my goal</button></div>`;
+    const t = A.rollDay(), left = g.date ? dayOf(g.date) - t : null, done = todayCount(), pr = pathRows();
+    const target = g.lv === "N4" ? 50 : 25;
+    let practised = 0; for (let l = 1; l <= target; l++) if (lessonDone(l)) practised++;
+    const now = classLesson(), ahead = Math.max(0, target - now), weeks = left > 0 ? left / 7 : null;
+    let pace;
+    if (left !== null && left < 0) pace = "Your test date has passed. Set a new one to keep tracking.";
+    else if (ahead > 0) {
+      const per = weeks ? ahead / weeks : null;
+      pace = `Lessons ${now + 1} to ${target} are still ahead.` + (per ? ` To finish them by your test, that's about ${per >= 0.95 ? (Math.round(per * 10) / 10) + " lesson" + (per >= 1.05 ? "s" : "") + " a week" : "one lesson every " + Math.round(1 / per) + " weeks"}.` : "");
+    } else pace = `You've covered every lesson up to ${target} in class.`;
+    pace += ` ${practised} of ${target} practised in the app so far.`;
+    return `<div class="lx-goal"><div style="display:flex;justify-content:space-between;gap:10px;align-items:start">
+        <div><h3>${g.lv}${g.date ? ` · ${left >= 0 ? left + " days to go" : "test date passed"}` : ""}</h3><p class="sub">${g.date ? "Test on " + fmtDay(dayOf(g.date)) : "No test date yet"}</p></div>
+        <button class="lx-link" id="lx-goal-edit">Change</button></div>
+      <div class="lx-today"><div class="lx-prog" role="progressbar" aria-label="Today's answers" aria-valuemin="0" aria-valuemax="${g.daily}" aria-valuenow="${done}"><i style="width:${Math.min(100, 100 * done / g.daily)}%"></i></div><b>${done >= g.daily ? "✓ " : ""}${Math.min(done, 999)} / ${g.daily} today</b></div>
+      <div class="lx-path">
+        <div class="row"><span>N5 lessons 1–25</span>${bar(pr.n5.app, pr.n5.cls, 25)}<b>${pr.n5.app}/25</b></div>
+        <div class="row"><span>N4 lessons 26–50</span>${bar(pr.n4.app, pr.n4.cls, 25)}<b>${pr.n4.app}/25</b></div>
+        <div class="row"><span>N5 words</span>${bar(pr.w[0], 0, pr.w[1] || 1)}<b>${pr.w[0]}/${pr.w[1]}</b></div>
+        <div class="row"><span>N5 kanji</span>${bar(pr.k[0], 0, pr.k[1] || 1)}<b>${pr.k[0]}/${pr.k[1]}</b></div>
+      </div>
+      <div class="lx-key"><span style="--k:var(--ok)">Practised in the app</span><span style="--k:color-mix(in srgb,var(--ok) 35%,var(--bg))">Covered in class</span></div>
+      <p class="lx-pace">${esc(pace)}</p>
+      <p class="lx-note" style="margin-top:4px">Today counts every answer in the app: lessons, reviews, quizzes and shadowing. Words and kanji count once you know them well (a week or more between reviews).</p></div>`;
+  }
+  function goalForm() {
+    R = null;
+    const g = A.S.goal || { lv: "N5", daily: 30, date: "" };
+    let lv = g.lv, daily = g.daily;
+    $("#card").innerHTML = `<button class="lx-back" id="lx-home">← Lessons</button><h2 style="font-size:26px;margin:4px 0">Your goal</h2>
+      <div class="lx-form">
+        <div><label>Which level are you aiming for?</label><div class="lx-seg-btns" id="lx-lv">${["N5", "N4"].map(x => `<button data-v="${x}" class="${x === lv ? "on" : ""}">${x}</button>`).join("")}</div></div>
+        <div><label for="lx-date">Test date</label><br><input type="date" id="lx-date" value="${esc(g.date || "")}">
+          <p class="lx-note">JLPT is usually held on the first Sunday of July and December. Check the date for your test centre.</p></div>
+        <div><label>Answers a day</label><div class="lx-seg-btns" id="lx-daily">${[20, 30, 50, 80].map(x => `<button data-v="${x}" class="${x === daily ? "on" : ""}">${x}</button>`).join("")}</div>
+          <p class="lx-note">A lesson's homework is about 20 answers. A full review day is usually 40 or more.</p></div>
+        <button class="lx-go next" id="lx-save">Save goal</button>
+        ${A.S.goal ? `<button class="lx-link" id="lx-clear">Remove my goal</button>` : ""}
+      </div>`;
+    const pick = (id, f) => $("#" + id).querySelectorAll("button").forEach(b => b.onclick = () => { f(b.dataset.v); $("#" + id).querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); });
+    pick("lx-lv", v => lv = v); pick("lx-daily", v => daily = +v);
+    $("#lx-home").onclick = home;
+    $("#lx-save").onclick = () => { A.S.goal = { lv, daily, date: $("#lx-date").value || "" }; A.save(["meta"]); A.toast("Goal saved."); home(); };
+    const c = $("#lx-clear"); if (c) c.onclick = () => { A.S.goal = null; A.save(["meta"]); home(); };
+  }
+
+  // ---------- weekly refresher on older grammar ----------
+  function refBtnHTML() {
+    const r = A.S.ref, t = A.rollDay(), due = !r || t - r.d >= 7, max = classLesson() - 2;
+    if (max < 2) return "";
+    const what = due ? `15 questions from lessons 1 to ${max}, picking the grammar you've missed most` : `Done ${t === r.d ? "today" : fmtShort(r.d)} (${r.b}%). The next one is ready ${fmtShort(r.d + 7)}, but you can do it again now.`;
+    return `<button class="lx-cbtn ref" id="lx-ref"><b>Weekly refresher ${due ? '<span class="badge">Ready</span>' : ""}</b><span>${esc(what)}</span></button>`;
+  }
+  function refPoints() {
+    const S = A.S, max = classLesson() - 2, t = A.rollDay();
+    return A.G.filter(p => p.l <= max).map(p => {
+      const c = S.srs.g["g:" + p.id];
+      let w = Math.random() * 1.5;
+      if (!c) w += 1; else { w += (c.l || 0) * 2 + (c.miss ? 3 : 0) + (c.d <= t ? 1 : 0) + (c.i < 7 ? 1 : 0); }
+      return { p, w };
+    }).sort((a, b) => b.w - a.w).slice(0, 8).map(x => x.p);
+  }
+  function startRefresher() {
+    const out = [];
+    refPoints().forEach(p => {
+      const au = A.shuffle(items(p.id)).slice(0, 1).map(it => qChoice(it, p));
+      const auto = autoFor(p, p.l, true);
+      out.push(...au, ...A.shuffle(auto).slice(0, au.length ? 1 : 2));
+    });
+    start(null, "refresh", A.shuffle(out).slice(0, 15));
+  }
+
+  // ---------- shadowing ----------
+  let SH = null, micHooked = false;
+  function shadowLines(l) {
+    const seen = new Set(), out = [];
+    pts(l).forEach(p => {
+      p.ex.forEach(e => { const k = JP.plain(e[0]); if (!seen.has(k)) { seen.add(k); out.push({ jp: e[0], en: e[1], p }); } });
+      items(p.id).forEach(it => { const jp = sayable(fill(it)); const k = JP.plain(jp); if (!seen.has(k) && jp.length < 40) { seen.add(k); out.push({ jp, en: it.en.replace(/^'|'$/g, ""), p }); } });
+    });
+    return A.shuffle(out).slice(0, 8);
+  }
+  function hookMic() {
+    const d = A.dict; if (!d || micHooked) return;
+    micHooked = true;
+    d.onPartial(({ text }) => { if (SH && SH.listening) { const h = $("#lx-heard"); if (h) h.textContent = text ? "Hearing: " + text : ""; } });
+    d.onFinal(({ text }) => { if (SH && SH.listening) { SH.said = (SH.said + text).trim(); d.stop().catch(() => {}); } });
+    d.onState(({ state }) => {
+      if (!SH) return;
+      const m = $("#lx-mic"); if (m) m.classList.toggle("on", state !== "idle");
+      if (state === "idle" && SH.listening) { SH.listening = false; gradeShadow(); }
+    });
+  }
+  function shadow(l) {
+    const lines = shadowLines(l);
+    if (!lines.length) return A.toast("No sentences for this lesson yet.");
+    R = null; hookMic();
+    SH = { l, lines, i: 0, hide: !!A.S.set.shHide, scores: [], xp: 0, said: "", listening: false, res: null };
+    shRender(true);
+  }
+  function shRender(play) {
+    const L = SH.lines[SH.i];
+    if (!L) return shFinish();
+    const r = SH.res, canMic = !!A.dict;
+    let sent = ruby(L.jp);
+    if (r && r.units) sent = r.units.map((u, i) => { const h = u.r ? `<ruby>${esc(u.t)}<rt>${esc(u.r)}</rt></ruby>` : esc(u.t); return r.marks[i] === "miss" ? `<span class="x">${h}</span>` : h; }).join("");
+    const pct = r && r.score !== undefined && r.heard ? Math.round(100 * r.score) : null;
+    const verdict = r ? (r.self ? r.self : pct >= 95 ? "ok" : pct >= 75 ? "close" : "miss") : null;
+    const fb = !r ? "" : verdict === "ok" ? `<div class="lx-fb ok"><h3>正解！ ${pct !== null ? pct + "% · " : ""}Spot on</h3>${r.heard ? `<p>You said: <b lang="ja">${esc(r.heard)}</b></p>` : ""}<p>Great rhythm. Try the next one without looking at the text.</p></div>`
+      : verdict === "close" ? `<div class="lx-fb ok" style="border-color:#e0a100"><h3 style="color:#b07d00">おしい！ ${pct !== null ? pct + "% · " : ""}Close</h3>${r.heard ? `<p>You said: <b lang="ja">${esc(r.heard)}</b></p>` : ""}<p>${pct !== null ? "The underlined parts didn't come through. " : ""}Listen once more on Slow, then try again.</p></div>`
+      : `<div class="lx-fb no"><h3>${pct !== null ? pct + "% · " : ""}Let's try that again</h3>${r.heard ? `<p>You said: <b lang="ja">${esc(r.heard)}</b></p>` : `<p>I didn't catch anything that time.</p>`}<p>${pct !== null && r.heard ? "The underlined parts were missing or different. " : ""}Play it on Slow and copy the sounds in chunks, pausing where the commas are.</p></div>`;
+    $("#card").innerHTML = `<div class="lx-sh"><div class="lx-bar"><button class="lx-x" id="lx-quit" aria-label="Stop shadowing">✕</button>
+        <div class="lx-prog"><i style="width:${Math.round(100 * SH.i / SH.lines.length)}%"></i></div><span class="lx-combo">${SH.i + 1}/${SH.lines.length}</span></div>
+      <span class="lx-kind">Shadowing · ${ruby(L.p.t)}</span>
+      <p class="lx-ask">Listen, then say it back.</p>
+      <p class="sent ${SH.hide && !r ? "hide" : ""}" lang="ja" id="lx-sent">${sent}</p><p class="lx-en">${esc(L.en)}</p>
+      <button class="lx-play" id="lx-say">▶ Play</button><button class="lx-play" id="lx-slow">Slow</button>
+      <label class="lx-toggle"><input type="checkbox" id="lx-hide" ${SH.hide ? "checked" : ""}> Hide the Japanese until I've spoken</label>
+      ${canMic ? `<button class="lx-mic" id="lx-mic">🎤 ${r ? "Try again" : "Tap and say it"}</button><p class="lx-heard" id="lx-heard"></p>`
+        : `<p class="lx-note">Say it out loud, then tap how it went.</p><div class="lx-self"><button data-s="ok">Nailed it</button><button data-s="close">Close</button><button data-s="miss">Missed it</button></div>`}
+      ${fb}
+      ${r ? `<button class="lx-go next" id="lx-next">${SH.i + 1 < SH.lines.length ? "Next sentence →" : "Finish"}</button>` : ""}</div>`;
+    $("#lx-quit").onclick = () => { shStop(); if (SH.xp) { saveXP(SH.xp); A.save(["meta"]); } const l = SH.l; SH = null; lesson(l); };
+    $("#lx-say").onclick = () => A.speak(L.jp); $("#lx-slow").onclick = () => A.speak(L.jp, true);
+    $("#lx-hide").onchange = e => { SH.hide = A.S.set.shHide = e.target.checked; A.save(["meta"]); $("#lx-sent").classList.toggle("hide", SH.hide && !SH.res); };
+    const mic = $("#lx-mic"); if (mic) mic.onclick = shMic;
+    $("#card").querySelectorAll("[data-s]").forEach(b => b.onclick = () => { SH.res = { self: b.dataset.s }; shScore(b.dataset.s === "ok" ? 1 : b.dataset.s === "close" ? .8 : .4); });
+    const nx = $("#lx-next"); if (nx) nx.onclick = () => { SH.i++; SH.res = null; shRender(true); window.scrollTo({ top: 0 }); };
+    if (play && (A.S.set.autoplay !== false)) setTimeout(() => A.speak(L.jp), 250);
+  }
+  function shStop() { const d = A.dict; if (d && d.active()) d.stop().catch(() => {}); if (SH) SH.listening = false; }
+  function shMic() {
+    const d = A.dict; if (!d) return;
+    if (d.active()) { d.stop().catch(() => {}); return; }
+    SH.said = ""; SH.listening = true;
+    const h = $("#lx-heard"); if (h) h.textContent = "Listening…";
+    d.start({ language: "ja" }).catch(e => {
+      SH.listening = false;
+      const code = e && e.code, h2 = $("#lx-heard");
+      if (h2) h2.textContent = code === "not_granted" ? "Microphone access is off for this app. Turn it on in your phone's settings, or tap how it went below." : "The microphone didn't start. Tap to try again.";
+    });
+  }
+  function gradeShadow() {
+    const L = SH.lines[SH.i];
+    const r = JP.check(SH.said, L.jp);
+    SH.res = r; r.heard = SH.said;
+    shScore(SH.said ? r.score : 0);
+  }
+  function shScore(score) {
+    const first = SH.scores[SH.i] === undefined;
+    SH.scores[SH.i] = Math.max(SH.scores[SH.i] || 0, score);
+    const ok = score >= .75;
+    sfx(ok);
+    if (ok && first) { SH.xp += 10; floatXP(10); } else if (ok) { SH.xp += 5; floatXP(5); }
+    if (first) { const S = A.S, d = A.rollDay(); S.log = S.log || {}; const e = S.log[d] = S.log[d] || {}; e.sh = (e.sh || 0) + 1; }
+    shRender(false);
+    if (A.S.set.autoplay !== false && score < .95) setTimeout(() => A.speak(SH.lines[SH.i].jp), 400);
+  }
+  function shFinish() {
+    const n = SH.scores.length, avg = n ? Math.round(100 * SH.scores.reduce((a, b) => a + b, 0) / n) : 0, good = SH.scores.filter(x => x >= .75).length;
+    SH.xp += 15; saveXP(SH.xp); A.save(["meta"]); A.renderStats();
+    const l = SH.l, xp = SH.xp; SH = null;
+    $("#card").innerHTML = `<div class="lx-end"><div class="lx-stars" style="color:var(--ok)">🎤</div><h2 style="margin:4px 0">Shadowing done</h2>
+      <p>${avg >= 90 ? "すごい！ You sound great." : avg >= 75 ? "よくできました！ Nearly all of it came through." : "がんばりましたね！ Every round makes the next one easier."}</p>
+      <div class="lx-tiles"><div><b>${avg}%</b><span>average match</span></div><div><b>${good}/${n}</b><span>clear</span></div><div><b>+${xp}</b><span>XP</span></div></div>
+      <div class="lx-row"><button class="pri" data-x="again">Another round</button><button data-x="lesson">Lesson ${l}</button><button data-x="home">All lessons</button></div></div>`;
+    $("#card").querySelectorAll("[data-x]").forEach(b => b.onclick = () => b.dataset.x === "again" ? shadow(l) : b.dataset.x === "lesson" ? lesson(l) : home());
+  }
+
+  window.LESSONS = { open, lesson, _seq: { learnSeq, hwSeq, loadData, refPoints, shadowLines } };
 })();

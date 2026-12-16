@@ -4,7 +4,7 @@ A personal Japanese practice app: Minna no Nihongo grammar (lessons 1–50), ver
 
 ## Lessons
 
-The **Lessons** tab has every Minna no Nihongo lesson (1–50). Each lesson has **Learn it** (each grammar point explained, then quick questions) and **Homework** (a scored set with stars). Questions are fill-the-gap, build-the-sentence, meaning and listening. Every answer gets feedback: why a wrong choice is wrong, what the right answer is, and why. Missed questions come back at the end, and missed grammar points go into the day's Grammar reviews. Hand-written homework questions live in `lessons.json` (lessons 26–35 so far); other lessons use questions built from the grammar examples.
+The **Lessons** tab has every Minna no Nihongo lesson (1–50). Each lesson has **Learn it** (each grammar point explained, then quick questions) and **Homework** (a scored set with stars). Questions are fill-the-gap, build-the-sentence, meaning and listening. Every answer gets feedback: why a wrong choice is wrong, what the right answer is, and why. Missed questions come back at the end, and missed grammar points go into the day's Grammar reviews. The Lessons tab also has a **goal** card (N5 or N4, test date, answers a day, and progress through the lessons), a **weekly refresher** on older grammar you've missed most, and **shadowing** for each lesson (hear a sentence, say it back, see which parts came through). Hand-written homework questions live in `lessons.json` (lessons 26–35 so far); other lessons use questions built from the grammar examples.
 
 ## Put it online with GitHub Pages
 
