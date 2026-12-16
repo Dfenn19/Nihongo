@@ -160,9 +160,12 @@
     while (any(L[d])) { n++; d--; }
     return n;
   }
+  let N4 = { kanji: [], words: [] }, DLG = [];
+  const getJSON = (f, dflt) => fetch(f).then(r => r.ok ? r.json() : dflt).catch(() => dflt);
   function loadData() {
     if (LD) return Promise.resolve(LD);
-    return fetch("lessons.json").then(r => r.ok ? r.json() : { items: [] }).catch(() => ({ items: [] })).then(d => (LD = d));
+    return Promise.all([getJSON("lessons.json", { items: [] }), getJSON("n4.json", null), getJSON("listening.json", null)])
+      .then(([l, n4, li]) => { if (n4) N4 = n4; if (li) DLG = li.items || []; return (LD = l); });
   }
 
   // Short chime for right, low buzz for wrong.
@@ -235,6 +238,7 @@
     if (q.t === "choice") c.opts = A.shuffle(q.opts.slice());
     if (q.t === "build") c.tiles = A.shuffle(q.tiles.slice());
     if (q.t === "meaning" || q.t === "listen") { c.opts = A.shuffle(q.opts.slice()); c.ans = c.opts.findIndex(o => o.e === q.e); }
+    if (q.t === "pick" || q.t === "dlg") c.opts = A.shuffle(q.opts.slice());
     return c;
   }
 
@@ -265,12 +269,14 @@
       <div class="lx-pills"><span class="lx-pill">${S.xp || 0} XP</span><span class="lx-pill">${streak()} day streak</span></div></div>
       ${goalHTML()}
       <p class="lx-sec" style="margin-top:14px">Your class</p><div class="lx-cont" style="margin-top:0">${cont}${refBtnHTML()}</div>
+      <p class="lx-sec">N4 track</p><div class="lx-cont" style="margin-top:0">${trackHTML()}</div>
       <p class="lx-sec">N5 · lessons 1 to 25</p><div class="lx-grid">${range(1, 25)}</div>
       <p class="lx-sec">N4 · lessons 26 to 50</p><div class="lx-grid">${range(26, 50)}</div>
       <p class="lx-note">A blue dot means the lesson has a full homework set. Your class is at lesson ${now}; change it in Settings → Grammar up to lesson.</p>`;
     $("#card").querySelectorAll("[data-l]").forEach(b => b.onclick = () => lesson(+b.dataset.l));
     const gb = $("#lx-goal-edit"); if (gb) gb.onclick = goalForm;
     const rb = $("#lx-ref"); if (rb) rb.onclick = startRefresher;
+    $("#card").querySelectorAll("[data-tr]").forEach(b => b.onclick = () => TRACK[b.dataset.tr]());
   }
 
   function lesson(l) {
@@ -293,7 +299,7 @@
   function start(l, kind, qs) {
     qs = qs || (kind === "learn" ? learnSeq(l) : hwSeq(l));
     if (!qs.length) { A.toast("No questions for this lesson yet."); return; }
-    R = { l, kind, qs, i: 0, scored: 0, right: 0, combo: 0, best: 0, xp: 0, miss: [], missedPts: new Set(), total: qs.filter(q => q.t !== "intro").length };
+    R = { l, kind, qs, i: 0, scored: 0, right: 0, cats: {}, combo: 0, best: 0, xp: 0, miss: [], missedPts: new Set(), total: qs.filter(q => q.t !== "intro").length };
     render();
   }
 
@@ -311,14 +317,19 @@
     if (q.t === "intro") body = introHTML(q.p);
     else if (q.t === "choice") body = choiceHTML(q);
     else if (q.t === "build") body = buildHTML(q);
+    else if (q.t === "pick") body = pickHTML(q);
+    else if (q.t === "dlg") body = dlgHTML(q);
     else body = meaningHTML(q);
     $("#card").innerHTML = header() + body;
     $("#lx-quit").onclick = quit;
     if (q.t === "intro") wireIntro(q);
     else if (q.t === "choice") wireChoice(q);
     else if (q.t === "build") wireBuild(q);
+    else if (q.t === "pick") wirePick(q);
+    else if (q.t === "dlg") wireDlg(q);
     else wireMeaning(q);
     if (q.t === "listen" && q.pick === undefined && A.S.set.autoplay) setTimeout(() => A.speak(q.e[0]), 250);
+    if (q.t === "dlg" && q.pick === undefined && A.S.set.autoplay) setTimeout(() => playDlg(q.d), 300);
   }
 
   function quit() {
@@ -451,7 +462,12 @@
   function answer(q, ok) {
     sfx(ok);
     const first = !q.retry;
-    if (first) { R.scored++; A.logReview("g", ok); }
+    if (first) {
+      R.scored++; A.logReview(q.log || "g", ok);
+      const c = q.cat || "Grammar"; R.cats[c] = R.cats[c] || [0, 0]; R.cats[c][1]++; if (ok) R.cats[c][0]++;
+      if (q.n4) n4Mark(q.n4, ok);
+      if (q.t === "dlg") { const m = A.S.n4 = A.S.n4 || {}; m.dl = m.dl || {}; m.dl[q.di] = ok ? 1 : 0; }
+    }
     if (ok) {
       R.combo++; R.best = Math.max(R.best, R.combo);
       const gain = first ? 10 + (R.combo >= 3 ? 5 : 0) : 5;
@@ -459,14 +475,14 @@
       floatXP(gain);
     } else {
       R.combo = 0;
-      R.missedPts.add(q.p.id);
+      if (q.p) R.missedPts.add(q.p.id);
       if (first) R.miss.push(q);
       if ((q.retry || 0) < 2) R.qs.push(copyQ(q));
     }
     render();
     const c = $("#lx-combo"); if (c && ok && R.combo >= 2) c.classList.add("pop");
-    if (A.S.set.autoplay && q.t !== "listen") {
-      const text = q.t === "choice" ? sayable(fill(q.it)) : q.e[0];
+    if (A.S.set.autoplay && q.t !== "listen" && q.t !== "dlg" && !(q.t === "pick" && !q.say)) {
+      const text = q.t === "choice" ? sayable(fill(q.it)) : q.t === "pick" ? q.say : q.e[0];
       setTimeout(() => A.speak(text), 350);
     }
     const fb = $(".lx-fb"); if (fb && fb.scrollIntoView) fb.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -496,6 +512,7 @@
     d.n = (d.n || 0) + 1; d.d = A.rollDay();
     if (R.kind === "learn") d.lr = 1;
     if (R.kind === "hw") { d.b = Math.max(d.b || 0, pct); d.s = Math.max(d.s || 0, earned); d.lr = 1; }
+    if (R.kind === "mock4") { const m = S.n4 = S.n4 || {}; m.mock = (m.mock || []).concat([{ d: A.rollDay(), p: pct, c: R.cats }]).slice(-20); }
     if (R.kind === "refresh") S.ref = { d: A.rollDay(), b: pct, n: ((S.ref && S.ref.n) || 0) + 1 };
     // Grammar points you missed come back in the Grammar reviews today.
     const t = A.rollDay();
@@ -505,23 +522,28 @@
     const msg = pct >= 90 ? "すごい！ Brilliant work." : pct >= 70 ? "よくできました！ Well done." : "がんばりましたね！ Good effort. The misses below are worth a second look.";
     const missHTML = R.miss.length ? `<p class="lx-sec" style="text-align:left">Worth another look</p><ul class="lx-miss">${R.miss.map(q => {
       if (q.t === "choice") return `<li><div class="jp" lang="ja">${ruby(sayable(fill(q.it)))}</div><div class="why">${esc(q.it.ok)}</div></li>`;
+      if (q.t === "pick") return `<li><div class="jp" lang="ja">${q.recap}</div><div class="why">${esc(q.recapEn)}</div></li>`;
+      if (q.t === "dlg") return `<li><div class="jp">${esc(q.d.t)}: ${esc(q.d.o[q.d.a])}</div><div class="why">${esc(q.d.why)}</div></li>`;
       return `<li><div class="jp" lang="ja">${ruby(q.e[0])}</div><div class="why">${esc(q.e[1])} · ${esc(JP.plain(q.p.t))}</div></li>`;
     }).join("")}</ul>` : "";
     const nextL = Math.min(50, (l || 0) + 1);
     $("#card").innerHTML = `<div class="lx-end">
       ${shownStars ? `<div class="lx-stars" aria-label="${shownStars} stars">${stars(shownStars)}</div>` : `<div class="lx-stars" style="color:var(--ok)">✓</div>`}
-      <h2 style="margin:4px 0">${R.kind === "learn" ? `Lesson ${l} learnt` : R.kind === "refresh" ? "Refresher done" : R.kind === "redo" ? "Mistakes redone" : `Lesson ${l} homework done`}</h2><p>${msg}</p>
+      <h2 style="margin:4px 0">${R.kind === "learn" ? `Lesson ${l} learnt` : R.kind === "refresh" ? "Refresher done" : R.kind === "n4w" ? "N4 words done" : R.kind === "n4k" ? "N4 kanji done" : R.kind === "dlg" ? "Listening done" : R.kind === "mock4" ? "N4 practice test done" : R.kind === "redo" ? "Mistakes redone" : `Lesson ${l} homework done`}</h2><p>${msg}</p>
       <div class="lx-tiles"><div><b>${pct}%</b><span>right first time</span></div><div><b>+${R.xp}</b><span>XP</span></div><div><b>${R.best}</b><span>best streak</span></div></div>
+      ${R.kind === "mock4" ? `<div class="lx-tiles">${Object.entries(R.cats).map(([c, v]) => `<div><b>${Math.round(100 * v[0] / v[1])}%</b><span>${esc(c)} (${v[0]}/${v[1]})</span></div>`).join("")}</div><p class="lx-note">The real N4 asks you to pass each section as well as the total, so the weakest section is the one to work on.</p>` : ""}
       ${missHTML}
       ${R.missedPts.size ? `<p class="lx-note">The grammar points you missed have been added to today's Grammar reviews.</p>` : ""}
       <div class="lx-row">
         ${R.kind === "learn" ? `<button class="pri" data-x="hw">Do the homework</button>` : R.miss.length ? `<button class="pri" data-x="redo">Redo the ${R.miss.length} I missed</button>` : l ? `<button class="pri" data-x="next">Lesson ${nextL}</button>` : ""}
         ${R.kind === "hw" ? `<button data-x="again">New homework set</button>` : ""}
+        ${TRACK[R.kind] ? `<button data-x="track">Another round</button>` : ""}
         <button data-x="home">All lessons</button></div></div>`;
-    const miss = R.miss;
+    const miss = R.miss, kindNow = R.kind;
     $("#card").querySelectorAll("[data-x]").forEach(b => b.onclick = () => {
       const x = b.dataset.x;
-      if (x === "hw" || x === "again") start(l, "hw");
+      if (x === "track") TRACK[kindNow]();
+      else if (x === "hw" || x === "again") start(l, "hw");
       else if (x === "redo") start(l, "redo", miss.map(q => Object.assign(copyQ(q), { retry: 0 })));
       else if (x === "next") lesson(nextL);
       else home();
@@ -713,6 +735,118 @@
       <div class="lx-tiles"><div><b>${avg}%</b><span>average match</span></div><div><b>${good}/${n}</b><span>clear</span></div><div><b>+${xp}</b><span>XP</span></div></div>
       <div class="lx-row"><button class="pri" data-x="again">Another round</button><button data-x="lesson">Lesson ${l}</button><button data-x="home">All lessons</button></div></div>`;
     $("#card").querySelectorAll("[data-x]").forEach(b => b.onclick = () => b.dataset.x === "again" ? shadow(l) : b.dataset.x === "lesson" ? lesson(l) : home());
+  }
+
+  // ---------- N4 track: words, kanji, listening dialogues, practice test ----------
+  const n4s = () => { const m = A.S.n4 = A.S.n4 || {}; m.w = m.w || {}; m.k = m.k || {}; return m; };
+  function n4Mark(ref, ok) { const m = n4s()[ref[0]], c = m[ref[1]] = m[ref[1]] || { s: 0, n: 0 }; c.n++; c.s = ok ? c.s + 1 : 0; c.d = A.rollDay(); }
+  const n4Known = kind => Object.values(n4s()[kind]).filter(c => c.s >= 2).length;
+  function n4Pick(kind, n) {
+    const list = N4[kind === "w" ? "words" : "kanji"], m = n4s()[kind];
+    return list.map((x, i) => { const c = m[i]; return { i, w: !c ? 2 + Math.random() : c.s >= 2 ? Math.random() * .5 : 3 - Math.min(c.s, 2) + Math.random() }; })
+      .sort((a, b) => b.w - a.w).slice(0, n).map(x => x.i);
+  }
+  const others = (arr, i, f, n) => { const seen = new Set([f(arr[i])]); return A.shuffle(arr.map((_, j) => j).filter(j => j !== i)).filter(j => { const v = f(arr[j]); if (seen.has(v)) return false; seen.add(v); return true; }).slice(0, n); };
+  function qWord(i, dir) {
+    const W = N4.words, w = W[i], o = others(W, i, x => x[1], 3);
+    const jp = x => `<span lang="ja">${ruby(x[0])}</span>`;
+    if (dir === "en") return { t: "pick", cat: "Words", log: "w", n4: ["w", i], kind: "N4 word · meaning", ask: "What does this mean?", prompt: jp(w), say: w[0],
+      opts: A.shuffle([{ h: esc(w[1]), ok: 1 }, ...o.map(j => ({ h: esc(W[j][1]), j }))]).map(x => Object.assign(x, { en: 1 })),
+      okText: `「${ruby(w[0])}」 means “${esc(w[1])}”.`, wrong: x => `“${esc(x.h)}” is 「${ruby(W[x.j][0])}」.`, recap: ruby(w[0]), recapEn: w[1] };
+    return { t: "pick", cat: "Words", log: "w", n4: ["w", i], kind: "N4 word · say it in Japanese", ask: "Which word means this?", prompt: `<span>“${esc(w[1])}”</span>`, say: w[0],
+      opts: A.shuffle([{ h: jp(w), ok: 1 }, ...o.map(j => ({ h: jp(W[j]), j }))]),
+      okText: `「${ruby(w[0])}」 means “${esc(w[1])}”.`, wrong: x => `That word means “${esc(W[x.j][1])}”.`, recap: ruby(w[0]), recapEn: w[1] };
+  }
+  function qKanji(i, dir) {
+    const K = N4.kanji, k = K[i], ex = k[3][Math.floor(Math.random() * k[3].length)];
+    if (dir === "read") {
+      // read an example word written without furigana
+      const pool = K.flatMap((x, ki) => x[3].map(e => ({ e, ki }))).filter(x => JP.kana(x.e[0]) !== JP.kana(ex[0]));
+      const wrongs = []; const seen = new Set([JP.kana(ex[0])]);
+      A.shuffle(pool).forEach(x => { const r = JP.kana(x.e[0]); if (wrongs.length < 3 && !seen.has(r) && Math.abs(r.length - JP.kana(ex[0]).length) <= 2) { seen.add(r); wrongs.push(x); } });
+      return { t: "pick", cat: "Kanji", log: "k", n4: ["k", i], kind: `N4 kanji ${k[0]} · reading`, ask: "How do you read this word?", prompt: `<span lang="ja" style="font-size:1.3em">${esc(JP.plain(ex[0]))}</span>`, say: ex[0],
+        opts: A.shuffle([{ h: esc(JP.kana(ex[0])), ok: 1 }, ...wrongs.map(x => ({ h: esc(JP.kana(x.e[0])), x }))]).map(o => Object.assign(o, { ja: 1 })),
+        okText: `「${ruby(ex[0])}」 means “${esc(ex[1])}”. ${esc(k[0])} means “${esc(k[1])}” (readings: ${esc(k[2])}).`,
+        wrong: o => `${esc(o.h)} is the reading of 「${esc(JP.plain(o.x.e[0]))}」 (“${esc(o.x.e[1])}”).`, recap: ruby(ex[0]), recapEn: `${ex[1]} · ${k[0]} = ${k[1]}` };
+    }
+    const o = others(K, i, x => x[1], 3);
+    return { t: "pick", cat: "Kanji", log: "k", n4: ["k", i], kind: "N4 kanji · meaning", ask: "What does this kanji mean?", prompt: `<span lang="ja" style="font-size:2.2em;line-height:1.2">${esc(k[0])}</span>`, say: ex[0],
+      opts: A.shuffle([{ h: esc(k[1]), ok: 1 }, ...o.map(j => ({ h: esc(K[j][1]), j }))]).map(x => Object.assign(x, { en: 1 })),
+      okText: `${esc(k[0])} means “${esc(k[1])}”, as in 「${ruby(ex[0])}」 (“${esc(ex[1])}”).`,
+      wrong: x => `“${esc(x.h)}” is ${esc(K[x.j][0])}, as in 「${ruby(K[x.j][3][0][0])}」.`, recap: `${esc(k[0])} · ${ruby(ex[0])}`, recapEn: `${k[1]} · ${ex[1]}` };
+  }
+  function pickHTML(q) {
+    const answered = q.pick !== undefined, ok = answered && q.opts[q.pick].ok;
+    const fb = !answered ? "" : ok ? `<div class="lx-fb ok"><h3>正解！ Correct</h3><p>${q.okText}</p>${q.say ? `<button class="lx-play" id="lx-say">▶ Play</button>` : ""}</div>${nextBtn()}`
+      : `<div class="lx-fb no"><h3>Not quite</h3><span class="lab">Why that answer is wrong</span><p>${q.wrong(q.opts[q.pick])}</p>
+        <span class="lab">The right answer</span><p>${q.okText}</p>${q.say ? `<button class="lx-play" id="lx-say">▶ Play</button>` : ""}<p class="lx-note">This one comes back at the end.</p></div>${nextBtn()}`;
+    return `<span class="lx-kind">${q.retry ? "Try again · " : ""}${esc(q.kind)}</span><p class="lx-ask">${esc(q.ask)}</p><p class="lx-q">${q.prompt}</p>
+      <div class="lx-opts">${q.opts.map((o, i) => `<button class="lx-opt ${o.en ? "en" : ""} ${answered ? (o.ok ? "is" : i === q.pick ? "no" : "") : ""}" data-o="${i}" ${answered ? "disabled" : ""} ${o.en ? "" : 'lang="ja"'}><span class="k">${i + 1}</span><span>${o.h}</span></button>`).join("")}</div>${fb}`;
+  }
+  function wirePick(q) {
+    if (q.pick === undefined) $("#card").querySelectorAll("[data-o]").forEach(b => b.onclick = () => { q.pick = +b.dataset.o; answer(q, !!q.opts[q.pick].ok); });
+    else wireAfter(q.say || "");
+  }
+  // dialogues
+  function playDlg(d, slow) {
+    const ls = d.lines.slice();
+    const step = () => { const l = ls.shift(); if (l) A.speak(l[1], slow, () => setTimeout(step, 450)); };
+    step();
+  }
+  function qDlg(di) {
+    const d = DLG[di];
+    return { t: "dlg", cat: "Listening", log: "d", d, di, opts: A.shuffle(d.o.map((h, i) => ({ h, i, ok: i === d.a ? 1 : 0 }))) };
+  }
+  function dlgHTML(q) {
+    const d = q.d, answered = q.pick !== undefined, ok = answered && q.opts[q.pick].ok;
+    const who = s => s === "男" ? "Man" : s === "女" ? "Woman" : s;
+    const script = `<div class="lx-ex" style="margin:8px 0">${d.lines.map(l => `<p class="jp" style="margin:4px 0"><b style="font-size:14px;color:var(--mute)">${who(l[0])}</b> ${ruby(l[1])}</p>`).join("")}</div>`;
+    const fb = !answered ? "" : `<div class="lx-fb ${ok ? "ok" : "no"}"><h3>${ok ? "正解！ Correct" : "Not quite"}</h3>
+      ${ok ? "" : `<span class="lab">Why “${esc(q.opts[q.pick].h)}” is wrong</span><p>${esc(d.x[q.opts[q.pick].i])}</p><span class="lab">The answer is “${esc(d.o[d.a])}”</span>`}
+      <p>${esc(d.why)}</p><span class="lab">What they said</span>${script}
+      <button class="lx-play" id="lx-dl-play">▶ Play again</button><button class="lx-play" id="lx-dl-slow">Slow</button></div>${nextBtn()}`;
+    return `<span class="lx-kind">${q.retry ? "Try again · " : ""}Listening · ${esc(d.lv)}</span>
+      <p class="lx-q" style="font-size:20px;line-height:1.8;margin-bottom:0" lang="ja">${ruby(d.qj)}</p><p class="lx-en">${esc(d.q)}</p>
+      ${answered ? "" : `<button class="lx-play lx-big" id="lx-dl-play">▶ Play the conversation</button><button class="lx-play" id="lx-dl-slow">Slow</button><p class="lx-note">Listen for the answer, then choose. You can play it as often as you like.</p>`}
+      <div class="lx-opts" style="margin-top:8px">${q.opts.map((o, i) => `<button class="lx-opt en ${answered ? (o.ok ? "is" : i === q.pick ? "no" : "") : ""}" data-o="${i}" ${answered ? "disabled" : ""}><span class="k">${i + 1}</span><span>${esc(o.h)}</span></button>`).join("")}</div>${fb}`;
+  }
+  function wireDlg(q) {
+    $("#lx-dl-play").onclick = () => playDlg(q.d); $("#lx-dl-slow").onclick = () => playDlg(q.d, true);
+    if (q.pick === undefined) $("#card").querySelectorAll("[data-o]").forEach(b => b.onclick = () => { q.pick = +b.dataset.o; answer(q, !!q.opts[q.pick].ok); });
+    else wireNext();
+  }
+  function dlgPick(n, lv) {
+    const st = n4s().dl || {};
+    return DLG.map((d, i) => ({ i, d })).filter(x => !lv || x.d.lv === lv)
+      .map(x => ({ i: x.i, w: st[x.i] === undefined ? 2 + Math.random() : st[x.i] ? Math.random() : 1.5 + Math.random() }))
+      .sort((a, b) => b.w - a.w).slice(0, n).map(x => x.i);
+  }
+  function mixGrammar(lo, hi, n) {
+    const out = [];
+    A.shuffle(A.G.filter(p => p.l >= lo && p.l <= hi)).slice(0, n).forEach(p => {
+      const it = A.shuffle(items(p.id))[0];
+      const q = it ? qChoice(it, p) : A.shuffle(autoFor(p, p.l, true).filter(x => x.t !== "listen"))[0];
+      if (q) out.push(q);
+    });
+    return out;
+  }
+  const TRACK = {
+    n4w: () => start(null, "n4w", n4Pick("w", 12).map((i, n) => qWord(i, n % 2 ? "jp" : "en"))),
+    n4k: () => start(null, "n4k", n4Pick("k", 12).map((i, n) => qKanji(i, n % 3 === 2 ? "mean" : "read"))),
+    dlg: () => start(null, "dlg", dlgPick(5).map(qDlg)),
+    mock4: () => {
+      const g = mixGrammar(26, 50, 8), w = n4Pick("w", 5).map((i, n) => qWord(i, n % 2 ? "jp" : "en")), k = n4Pick("k", 4).map((i, n) => qKanji(i, n % 2 ? "mean" : "read")), d = dlgPick(3, "N4").map(qDlg);
+      start(null, "mock4", [...A.shuffle([...k, ...w]), ...A.shuffle(g), ...d]);
+    }
+  };
+  function trackHTML() {
+    if (!N4.words.length && !DLG.length) return "";
+    const m = n4s(), last = (m.mock || []).slice(-1)[0], heard = Object.keys(m.dl || {}).length;
+    const card = (id, title, sub) => `<button class="lx-cbtn" data-tr="${id}" style="border-color:var(--ink);background:var(--bg)"><b>${title}</b><span>${esc(sub)}</span></button>`;
+    return card("n4w", "N4 words", `${n4Known("w")} of ${N4.words.length} known · 12 questions, weakest first`) +
+      card("n4k", "N4 kanji", `${n4Known("k")} of ${N4.kanji.length} known · readings and meanings`) +
+      card("dlg", "Listening conversations", `${heard} of ${DLG.length} done · JLPT style: hear it, then answer`) +
+      card("mock4", "N4 practice test", last ? `Last score ${last.p}% · 20 questions across vocabulary, grammar and listening` : "20 questions across vocabulary, grammar and listening, with a score for each section");
   }
 
   window.LESSONS = { open, lesson, _seq: { learnSeq, hwSeq, loadData, refPoints, shadowLines } };
