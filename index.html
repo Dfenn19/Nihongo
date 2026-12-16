@@ -215,7 +215,7 @@ const FORMS = [["masu","polite (〜ます)"],["neg","polite negative (〜ませ�
 const FL = Object.fromEntries(FORMS);
 const KINDS = {g:"Grammar", v:"Verbs", p:"Phrases", d:"Listening", w:"N5 words", k:"N5 kanji"};
 const ALLK = ["g","v","p","d","w","k"];
-const DEF = {lesson:35, newg:5, newv:10, newp:5, newd:5, neww:10, newk:5, furi:true, autoplay:true, slow:false};
+const DEF = {lesson:35, newg:5, newv:10, newp:5, newd:5, neww:10, newk:5, daily:30, newTotal:8, furi:true, autoplay:true, slow:false};
 
 let G = [], V = [], P = [], GI = {}, N5 = {kanji:[], words:[], reading:[], resp:[]}, KW = [];
 let S = {srs:{g:{},v:{},p:{},d:{},w:{},k:{}}, set:{...DEF}, day:{n:0}, mock:[], ts:0};
@@ -353,6 +353,21 @@ function buildQueue(kinds){
   });
   return interleave(...lists);
 }
+// Today: a capped, prioritised session so the list never balloons.
+function todayLeft(){ rollDay(); const cap = S.set.daily || 0; return cap ? Math.max(0, cap - (S.day.td || 0)) : Infinity; }
+function newTodayLeft(){ rollDay(); return Math.max(0, (S.set.newTotal ?? 8) - (S.day.tn || 0)); }
+function buildToday(extra){
+  const t = rollDay(), due = [];
+  ALLK.forEach(kind => Object.entries(S.srs[kind]).forEach(([k, c]) => { if (c.d <= t && inScope(k)) due.push({k, kind, pri: (c.miss ? 1000 : 0) + (t - c.d) * 3 + (c.l || 0)}); }));
+  due.sort((a, b) => b.pri - a.pri);
+  const room = extra || todayLeft();
+  const top = due.slice(0, room); // the highest-priority items, then mixed by area
+  const picked = interleave(...ALLK.map(kind => shuffle(top.filter(d => d.kind === kind).map(d => d.k))));
+  const slots = Math.max(0, Math.min(room - picked.length, extra ? 5 : newTodayLeft()));
+  const fresh = interleave(...ALLK.map(kind => newPool(kind).filter(k => !S.srs[kind][k]).slice(0, newLeft(kind)))).slice(0, slots);
+  return interleave(picked, fresh);
+}
+function todayCount(){ const t = rollDay(); let due = 0; ALLK.forEach(kind => Object.entries(S.srs[kind]).forEach(([k, c]) => { if (c.d <= t && inScope(k)) due++; })); const room = todayLeft(); const shown = Math.min(due, room); return {due, shown: shown + Math.min(Math.max(0, room - shown), newTodayLeft())}; }
 function counts(kind){ return dueKeys(kind).length + Math.min(newLeft(kind), newPool(kind).filter(k=>!S.srs[kind][k]).length); }
 
 function itemFor(k){
@@ -371,7 +386,7 @@ const MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 function renderStats(){
   const c = {}; ALLK.forEach(k => c[k] = counts(k));
   for (const k in c) $("#n-"+k).textContent = c[k] || "";
-  $("#n-today").textContent = Object.values(c).reduce((a,b)=>a+b,0) || "";
+  $("#n-today").textContent = todayCount().shown || "";
   const seen = ALLK.reduce((s,k)=>s+Object.keys(S.srs[k]).length,0);
   $("#stats").innerHTML = `<span>Done this session <b>${done}</b></span><span>Items you've started <b>${seen}</b></span><span>Grammar up to lesson <b>${S.set.lesson}</b></span><span class="sync">${esc(syncNote)}</span>`;
 }
@@ -384,7 +399,7 @@ function startMode(m){
   if (m === "test") return renderTestIntro();
   if (m === "progress") return renderProgress();
   if (m === "settings") return renderSettings();
-  queue = buildQueue(m === "today" ? ALLK : [m]);
+  queue = m === "today" ? buildToday() : buildQueue([m]);
   next();
 }
 function next(){
@@ -396,7 +411,9 @@ function next(){
 }
 function renderDone(){
   cur = null;
-  $("#card").innerHTML = `<div class="done"><h2>おつかれさま！</h2><p>Nothing else is due here today.</p><div class="row" style="justify-content:center"><button class="btn" id="more">Learn 5 more</button><button class="btn ghostb" id="rand">Review 10 random</button></div></div>`;
+  const tc = mode === "today" ? todayCount() : null, waiting = tc ? tc.due : 0;
+  $("#card").innerHTML = `<div class="done"><h2>おつかれさま！</h2><p>${mode === "today" && waiting ? `That's today's session done. ${waiting} more ${waiting === 1 ? "is" : "are"} due, and the most-missed and most overdue will come first next time. No need to clear them all at once.` : "Nothing else is due here today."}</p><div class="row" style="justify-content:center">${mode === "today" && waiting ? `<button class="btn" id="keep">Keep going: ${Math.min(20, waiting)} more</button>` : ""}<button class="btn ${mode === "today" && waiting ? "ghostb" : ""}" id="more">Learn 5 more</button><button class="btn ghostb" id="rand">Review 10 random</button></div></div>`;
+  if ($("#keep")) $("#keep").onclick = () => { queue = buildToday(20).slice(0, 20); next(); };
   $("#side").innerHTML = `<div class="pane"><h2>Tomorrow</h2><p>Items you got right come back after longer and longer gaps: 1 day, 3 days, about a week, then weeks. Anything you miss comes back the same day.</p><p class="note">Your most-lapsed Anki verbs are introduced first: ${esc(V.slice().sort((a,b)=>a.rank-b.rank).slice(0,6).map(v=>JP.plain(v[0])).join("、"))}.</p></div>`;
   const kinds = mode === "today" ? ALLK : [mode];
   $("#more").onclick = () => { queue = interleave(...kinds.map(kind => newPool(kind).filter(k=>!S.srs[kind][k]).slice(0,5))).slice(0,5); next(); };
@@ -462,7 +479,8 @@ async function doCheck(giveUp){
 }
 function gradeIt(g){
   const kind = cur.kind, t = rollDay(), was = S.srs[kind][cur.k];
-  if (!was) S.day[kind]++;
+  if (!was) { S.day[kind]++; if (mode === "today") S.day.tn = (S.day.tn || 0) + 1; }
+  if (mode === "today") S.day.td = (S.day.td || 0) + 1;
   S.srs[kind][cur.k] = JP.grade(was, g, t);
   logReview(kind, g !== "again");
   if (g === "again") queue.splice(Math.min(3, queue.length), 0, cur.k);
@@ -520,6 +538,8 @@ function renderNotes(){
 function renderSettings(){
   const s = S.set;
   $("#card").innerHTML = `<div class="set">
+    <label for="s-daily">Today's session size<span>Most-missed and most overdue items come first; the rest wait for another day.</span><select id="s-daily">${[[15,"15 items"],[20,"20 items"],[30,"30 items"],[40,"40 items"],[60,"60 items"],[0,"No limit"]].map(([v,l]) => `<option value="${v}" ${+s.daily === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <label for="s-newTotal">New items in Today<span>The most new things Today adds per day, across all areas.</span><input id="s-newTotal" type="number" min="0" max="50" value="${s.newTotal ?? 8}"></label>
     <label for="s-lesson">Grammar up to lesson<span>Points beyond this lesson stay hidden.</span><select id="s-lesson">${Array.from({length:50},(_,i)=>`<option ${i+1==s.lesson?"selected":""}>${i+1}</option>`).join("")}</select></label>
     <label for="s-newg">New grammar points a day<input id="s-newg" type="number" min="0" max="50" value="${s.newg}"></label>
     <label for="s-newv">New verb forms a day<span>Your most-missed Anki verbs come first.</span><input id="s-newv" type="number" min="0" max="100" value="${s.newv}"></label>
@@ -539,7 +559,7 @@ function renderSettings(){
     <div class="warn"><b>Start over</b><p class="note" style="margin:4px 0 10px">Clears all your progress here. Your Anki decks aren't touched.</p><button class="btn ghostb" id="reset">Reset progress…</button><span id="rc"></span></div></div>`;
   $("#side").innerHTML = `<div class="pane"><h2>Speaking tips</h2>${STANDALONE ? `<p><b>Microphone:</b> the red button uses Chrome's own Japanese speech recognition, which needs an internet connection. Everything else works offline.</p><p><b>Record yourself:</b> after checking an answer, record yourself saying it, then play the native audio followed by your recording.</p>` : `<p><b>On the Pixel:</b> open this page in Chrome for the red microphone button and the clearest Japanese voice. In the Claude app, use Gboard's microphone with the Japanese keyboard instead.</p>`}<p><b>What the check can and can't hear:</b> it checks that a Japanese speech recogniser understood the right words. It won't judge your accent or pitch, so use Hear it and repeat along with it.</p><p class="note">App version ${APP_VERSION}${STANDALONE ? "" : " (Claude app copy)"}.</p><p class="note">${V.length} verbs and ${P.length} phrases loaded from your Anki export, plus ${G.length} grammar points for lessons 1–50, ${N5.words.length} N5 words and ${N5.kanji.length} N5 kanji.</p></div>`;
   const bind = (id, key, num) => $(id).onchange = e => { s[key] = e.target.type === "checkbox" ? e.target.checked : num ? Math.max(0, +e.target.value||0) : e.target.value; save(["meta"]); renderStats(); };
-  bind("#s-lesson","lesson",1); bind("#s-newg","newg",1); bind("#s-newv","newv",1); bind("#s-newp","newp",1); bind("#s-newd","newd",1); bind("#s-neww","neww",1); bind("#s-newk","newk",1); bind("#s-furi","furi"); bind("#s-auto","autoplay"); bind("#s-slow","slow");
+  bind("#s-daily","daily",1); bind("#s-newTotal","newTotal",1); bind("#s-lesson","lesson",1); bind("#s-newg","newg",1); bind("#s-newv","newv",1); bind("#s-newp","newp",1); bind("#s-newd","newd",1); bind("#s-neww","neww",1); bind("#s-newk","newk",1); bind("#s-furi","furi"); bind("#s-auto","autoplay"); bind("#s-slow","slow");
   wireBackup();
   $("#au-rep").textContent = audioReport();
   if ($("#s-voice")) $("#s-voice").onchange = e => { s.voice = e.target.value; save(["meta"]); $("#au-rep").textContent = audioReport(); };
@@ -787,7 +807,7 @@ function renderQuiz(){
 
 // ---------- standalone extras, backup ----------
 const STANDALONE = !!window.APP_STANDALONE;
-const APP_VERSION = "17 Dec, with Lessons and N4";
+const APP_VERSION = "17 Dec, shorter Today";
 const RECORD = STANDALONE && !!(navigator.mediaDevices && window.MediaRecorder);
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
