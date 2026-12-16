@@ -202,6 +202,56 @@
     const opts = A.shuffle([{ e, p }, ...others]);
     return { t: listen ? "listen" : "meaning", p, e, opts, ans: opts.findIndex(o => o.e === e) };
   }
+
+  // ---- near-miss Japanese options: the wrong answers differ only in grammar, so vocabulary alone can't give it away ----
+  const ENDL = {"ませんでした":"past negative (didn't)","ませんか":"an invitation (won't you…?)","ません":"negative (don't / won't)","ました":"past (did)","ましょう":"\"let's…\"","ます":"present or habit (do / will)","じゃありませんでした":"\"wasn't\"","じゃありません":"\"isn't\"","でした":"past (\"was\")","です":"\"is\""};
+  const ENDS = Object.keys(ENDL).sort((a, b) => b.length - a.length);
+  const ENDSW = {"ます":["ました","ません"],"ました":["ます","ませんでした"],"ません":["ます","ませんでした"],"ませんでした":["ました","ません"],"ましょう":["ませんか","ました"],"ませんか":["ましょう","ません"],"です":["でした","じゃありません"],"でした":["です","じゃありませんでした"],"じゃありません":["です","じゃありませんでした"],"じゃありませんでした":["でした","じゃありません"]};
+  const PSW = [["に","で","で marks where an action happens or what it's done with. This sentence needs に: a time, a destination, or where something is."],
+    ["で","に","に marks a time, a destination or where something exists. This sentence needs で: where the action happens, or the means."],
+    ["へ","を","を marks the object of a verb. Here へ marks the direction you're heading."],
+    ["を","に","に marks a time, place or person you do something to. The thing the verb acts on needs を."],
+    ["から","まで","まで means \"until / as far as\". Here you need から, \"from\"."],
+    ["まで","から","から means \"from\". Here you need まで, \"until / as far as\"."],
+    ["と","も","も means \"also\". Here と means \"with\" or \"and\"."]];
+  const GSW = [["たら、","ても、","ても means \"even if\"; たら means \"if / when\"."],["ても、","たら、","たら means \"if / when\"; ても means \"even if\"."],
+    ["ために","ように","ように is \"so that (it becomes possible)\"; ために is a deliberate purpose."],["ように","ために","ために is a deliberate purpose; ように is \"so that (it becomes possible)\"."],
+    ["て しまいました","て おきました","〜ておきました means \"did in advance\"; 〜てしまいました means \"finished / did by mistake\"."],
+    ["て おきます","て しまいます","〜てしまいます means \"will finish completely\"; 〜ておきます means \"do in advance\"."],
+    ["て あります","て います","〜ています here is just a state; 〜てあります says someone did it on purpose."],
+    ["かも しれません","でしょう","でしょう is \"probably\"; かもしれません is only \"might\"."],["でしょう","かも しれません","かもしれません is only \"might\"; でしょう is \"probably\"."],
+    ["まえに","あとで","あとで is \"after\"; まえに is \"before\"."],["あとで","まえに","まえに is \"before\"; あとで is \"after\"."],
+    ["くれました","あげました","あげました is giving away from you; くれました is someone giving to you."],["あげました","くれました","くれました is someone giving to you; あげました is giving to someone else."],
+    ["もらいました","あげました","あげました is giving; もらいました is receiving."],
+    ["そうです","ようです","ようです is \"it seems (from what I notice)\"; そうです here has its own meaning (it looks like / I heard)."],
+    ["と 思[おも]います","と 言[い]いました","言いました is \"said\"; 思います is \"think\"."],
+    ["だけ","しか","しか needs a negative verb after it; だけ is \"only\" with a positive verb."]];
+  function jpVariants(jp) {
+    const out = [], add = (s, why, cat) => { if (s && s !== jp && !out.some(o => o.s === s)) out.push({ s, why, cat }); };
+    const m = jp.match(new RegExp("(" + ENDS.join("|") + ")([。？！]?)$"));
+    if (m) (ENDSW[m[1]] || []).forEach(w => add(jp.slice(0, m.index) + w + m[2], `「〜${w}」is ${ENDL[w]}, but the English needs「〜${m[1]}」, ${ENDL[m[1]]}.`, "end"));
+    GSW.forEach(([a, b, why]) => { if (jp.includes(a)) add(jp.replace(a, b), why, "gram"); });
+    const toks = jp.split(" ");
+    toks.forEach((t, i) => {
+      if (i === toks.length - 1) return;
+      for (const [a, b, why] of PSW) if (t.endsWith(a) && t.length > a.length) {
+        const prev = t[t.length - a.length - 1];
+        if (prev === "]" || /[ァ-ヶー0-9]/.test(prev)) { const tt = toks.slice(); tt[i] = t.slice(0, -a.length) + b; add(tt.join(" "), why, "part"); }
+        break;
+      }
+    });
+    // one of each kind first, then the rest
+    const pickd = [];
+    ["gram", "end", "part"].forEach(c => { const o = A.shuffle(out.filter(x => x.cat === c))[0]; if (o) pickd.push(o); });
+    A.shuffle(out).forEach(o => { if (!pickd.includes(o)) pickd.push(o); });
+    return pickd.slice(0, 3);
+  }
+  function qJP(p, e, listen) {
+    const v = jpVariants(e[0]);
+    if (v.length < 2) return null;
+    const opts = A.shuffle([{ e, p }, ...v.map(x => ({ e: [x.s, null], p, why: x.why }))]);
+    return { t: listen ? "listen" : "meaning", jp: true, p, e, opts, ans: opts.findIndex(o => o.e === e) };
+  }
   function qBuild(p, e) {
     const toks = e[0].split(" ").filter(Boolean);
     if (toks.length < 3 || toks.length > 9) return null;
@@ -212,8 +262,9 @@
   function autoFor(p, l, both) {
     const ex = A.shuffle(p.ex.slice()), out = [];
     const b = qBuild(p, ex[0]); if (b) out.push(b);
-    const m = qMeaning(p, ex[1] || ex[0], l, true); if (m) out.push(m);
-    if (both) { const m2 = qMeaning(p, ex[2] || ex[0], l, false); if (m2) out.push(m2); }
+    const e1 = ex[1] || ex[0], e2 = ex[2] || ex[0];
+    const m = qJP(p, e1, true) || qMeaning(p, e1, l, true); if (m) out.push(m);
+    if (both) { const m2 = qJP(p, e2, false) || qMeaning(p, e2, l, false); if (m2) out.push(m2); }
     return out;
   }
   function learnSeq(l) {
@@ -423,13 +474,17 @@
   // ---- meaning / listening ----
   function meaningHTML(q) {
     const answered = q.pick !== undefined, ok = answered && q.pick === q.ans, listen = q.t === "listen";
-    const prompt = listen
+    const prompt = q.jp ? (listen
+      ? `<p class="lx-ask">Listen carefully: which sentence did you hear?</p><button class="lx-play lx-big" id="lx-say">▶ Play</button><button class="lx-play" id="lx-slow">Slow</button>${answered ? `<p class="lx-note">“${esc(q.e[1])}”</p>` : ""}`
+      : `<p class="lx-ask">Which is the Japanese for:</p><p class="lx-q">“${esc(q.e[1])}”</p>${answered ? `<button class="lx-play" id="lx-say">▶ Play</button>` : ""}`)
+      : listen
       ? `<p class="lx-ask">Listen, then choose what it means.</p><button class="lx-play lx-big" id="lx-say">▶ Play</button><button class="lx-play" id="lx-slow">Slow</button>${answered ? `<p class="lx-q" lang="ja">${ruby(q.e[0])}</p>` : ""}`
       : `<p class="lx-ask">What does this mean?</p><p class="lx-q" lang="ja">${ruby(q.e[0])}</p><button class="lx-play" id="lx-say">▶ Play</button>`;
-    return `<span class="lx-kind">${q.retry ? "Try again" : listen ? "Listening" : "Meaning"} · ${ruby(q.p.t)}</span>${prompt}
+    return `<span class="lx-kind">${q.retry ? "Try again" : listen ? "Listening" : q.jp ? "Grammar check" : "Meaning"} · ${ruby(q.p.t)}</span>${prompt}
       <div class="lx-opts" style="margin-top:8px">${q.opts.map((o, i) => {
         const cls = answered ? (i === q.ans ? "is" : i === q.pick ? "no" : "") : "";
-        return `<button class="lx-opt en ${cls}" data-o="${i}" ${answered ? "disabled" : ""}><span class="k">${i + 1}</span><span>${esc(o.e[1])}</span></button>`;
+        return q.jp ? `<button class="lx-opt ${cls}" data-o="${i}" ${answered ? "disabled" : ""}><span class="k">${i + 1}</span><span lang="ja">${ruby(o.e[0])}</span></button>`
+          : `<button class="lx-opt en ${cls}" data-o="${i}" ${answered ? "disabled" : ""}><span class="k">${i + 1}</span><span>${esc(o.e[1])}</span></button>`;
       }).join("")}</div>${answered ? feedbackMeaning(q, ok) : ""}`;
   }
   function feedbackMeaning(q, ok) {
@@ -437,6 +492,10 @@
     const uses = `It uses ${esc(JP.plain(p.t))} (${esc(p.m)}): ${esc(p.f)}.`;
     if (ok) return `<div class="lx-fb ok"><h3>正解！ Correct</h3><p>「${ruby(q.e[0])}」means “${esc(q.e[1])}”. ${uses}</p></div>${nextBtn()}`;
     const w = q.opts[q.pick];
+    if (q.jp) return `<div class="lx-fb no"><h3>Not quite</h3>
+      <span class="lab">Why that answer is wrong</span><p>「${ruby(w.e[0])}」: ${esc(w.why || "the grammar doesn't match the meaning.")}</p>
+      <span class="lab">The right answer</span><p>「${ruby(q.e[0])}」: “${esc(q.e[1])}” ${uses}</p>
+      <p class="lx-note">This one comes back at the end of the lesson.</p></div>${nextBtn()}`;
     return `<div class="lx-fb no"><h3>Not quite</h3>
       <span class="lab">Why that answer is wrong</span><p>“${esc(w.e[1])}” would be「${ruby(w.e[0])}」. That's a different sentence${w.p.id !== p.id ? `, using ${esc(JP.plain(w.p.t))}` : ""}.</p>
       <span class="lab">The right answer</span><p>${listen ? "You heard" : "The sentence was"}「${ruby(q.e[0])}」: “${esc(q.e[1])}”. ${uses}</p>
