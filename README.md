@@ -2,6 +2,10 @@
 
 A personal Japanese practice app: Minna no Nihongo grammar (lessons 1–50), verbs and phrases from my Anki decks, listening practice and JLPT N5 practice tests. It installs on Android from Chrome and works offline. The microphone needs an internet connection.
 
+## Lessons
+
+The **Lessons** tab has every Minna no Nihongo lesson (1–50). Each lesson has **Learn it** (each grammar point explained, then quick questions) and **Homework** (a scored set with stars). Questions are fill-the-gap, build-the-sentence, meaning and listening. Every answer gets feedback: why a wrong choice is wrong, what the right answer is, and why. Missed questions come back at the end, and missed grammar points go into the day's Grammar reviews. Hand-written homework questions live in `lessons.json` (lessons 26–35 so far); other lessons use questions built from the grammar examples.
+
 ## Put it online with GitHub Pages
 
 1. On github.com, click **New repository**. Name it `nihongo`, choose **Public**, then click **Create repository**.

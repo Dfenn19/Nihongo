@@ -50,6 +50,7 @@ rt{font-size:.5em;font-weight:500;color:var(--mute)}
   <p class="sub">Grammar from Minna no Nihongo, the verbs from your Anki decks and the JLPT N5 essentials, practised out loud.</p>
   <nav class="tabs" role="tablist" id="tabs">
     <button role="tab" data-m="today" aria-selected="true">Today<span class="n" id="n-today"></span></button>
+    <button role="tab" data-m="lessons" aria-selected="false">Lessons</button>
     <button role="tab" data-m="g">Grammar<span class="n" id="n-g"></span></button>
     <button role="tab" data-m="v">Verbs<span class="n" id="n-v"></span></button>
     <button role="tab" data-m="p">Phrases<span class="n" id="n-p"></span></button>
@@ -223,7 +224,7 @@ let dict = null, tts = null, jaVoice = null, store = null, syncNote = "Saved on 
 
 // ---------- storage ----------
 function loadLocal(){ try { const j = JSON.parse(localStorage.getItem("jp-practice") || "null"); if (j) S = merge(j); } catch(e){} }
-function merge(j){ const set = Object.assign({...DEF}, j.set||{}); if (!set.v2) { set.v2 = 1; if (set.lesson === 33) set.lesson = 35; } return {srs:Object.assign({g:{},v:{},p:{},d:{},w:{},k:{}}, j.srs||{}), set, day:j.day||{n:0}, mock:j.mock||[], log:j.log||{}, quiz:j.quiz||[], ts:j.ts||0}; }
+function merge(j){ const set = Object.assign({...DEF}, j.set||{}); if (!set.v2) { set.v2 = 1; if (set.lesson === 33) set.lesson = 35; } return {srs:Object.assign({g:{},v:{},p:{},d:{},w:{},k:{}}, j.srs||{}), set, day:j.day||{n:0}, mock:j.mock||[], log:j.log||{}, quiz:j.quiz||[], lessons:j.lessons||{}, xp:j.xp||0, ts:j.ts||0}; }
 const dirty = new Set(); let saveT = null, writing = Promise.resolve();
 function save(kinds){
   S.ts = Date.now();
@@ -236,7 +237,7 @@ function flush(){
   const ks = [...dirty]; dirty.clear();
   writing = writing.then(async () => {
     for (const k of ks) {
-      const body = k === "meta" ? {set:S.set, day:S.day, mock:S.mock, log:S.log, quiz:S.quiz, ts:S.ts} : {c:S.srs[k], ts:S.ts};
+      const body = k === "meta" ? {set:S.set, day:S.day, mock:S.mock, log:S.log, quiz:S.quiz, lessons:S.lessons, xp:S.xp, ts:S.ts} : {c:S.srs[k], ts:S.ts};
       try { await store.doc(k).set(body); syncNote = "Synced to your account"; }
       catch(e){ syncNote = e && e.code === "quota_exceeded" ? "Sync storage is full: saved on this device only" : "Couldn't sync: saved on this device"; }
     }
@@ -256,7 +257,7 @@ async function connectStore(){
     store = col;
     if (meta && (meta.ts||0) > S.ts) {
       const srs = {}; ALLK.forEach((k,i) => srs[k] = snaps[i+1].data()?.c || {});
-      S = merge({set:meta.set, day:meta.day, mock:meta.mock, log:meta.log, quiz:meta.quiz, ts:meta.ts, srs});
+      S = merge({set:meta.set, day:meta.day, mock:meta.mock, log:meta.log, quiz:meta.quiz, lessons:meta.lessons, xp:meta.xp, ts:meta.ts, srs});
       try { localStorage.setItem("jp-practice", JSON.stringify(S)); } catch(e){}
       syncNote = "Synced from your account"; applySettings(); startMode(mode);
     } else { syncNote = "Synced to your account"; if (S.ts) save(); }
@@ -377,7 +378,8 @@ function renderStats(){
 function startMode(m){
   mode = m;
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.m === m));
-  $("#main").classList.toggle("two", m !== "notes" && m !== "settings");
+  $("#main").classList.toggle("two", m !== "notes" && m !== "settings" && m !== "lessons");
+  if (m === "lessons") { cur = null; return window.LESSONS ? LESSONS.open() : null; }
   if (m === "notes") return renderNotes();
   if (m === "test") return renderTestIntro();
   if (m === "progress") return renderProgress();
@@ -549,7 +551,7 @@ function renderSettings(){
     b.textContent = bad ? `Done, ${bad} failed: press again to retry` : "All audio saved for offline"; b.disabled = !bad;
   };
   $("#au-test").onclick = () => { speak("こんにちは。日本語[にほんご]の練習[れんしゅう]をしましょう。", false); setTimeout(() => $("#au-rep").textContent = audioReport(), 600); };
-  $("#reset").onclick = () => { $("#rc").innerHTML = ` <button class="btn" id="rc2" style="background:var(--shu);border-color:var(--shu)">Yes, clear everything</button>`; $("#rc2").onclick = () => { S.srs = {g:{},v:{},p:{},d:{},w:{},k:{}}; S.day = {n:0}; S.mock = []; S.log = {}; S.quiz = []; save(); done = 0; startMode("today"); }; };
+  $("#reset").onclick = () => { $("#rc").innerHTML = ` <button class="btn" id="rc2" style="background:var(--shu);border-color:var(--shu)">Yes, clear everything</button>`; $("#rc2").onclick = () => { S.srs = {g:{},v:{},p:{},d:{},w:{},k:{}}; S.day = {n:0}; S.mock = []; S.log = {}; S.quiz = []; S.lessons = {}; S.xp = 0; save(); done = 0; startMode("today"); }; };
 }
 // ---------- N5 mock test ----------
 const pick = (a, n) => shuffle(a.slice()).slice(0, n);
@@ -836,6 +838,9 @@ function wireBackup(){
     S = merge(j.S); save(); renderSettings(); renderStats(); $("#bk-msg").textContent = `Imported ${n} items.`;
   };
 }
+// ---------- bridge for lessons.js ----------
+window.APP = { $, esc, ruby, JP, speak, toast, shuffle, rollDay, logReview, save, renderStats,
+  get S(){ return S; }, get G(){ return G; }, get GI(){ return GI; } };
 // ---------- boot ----------
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => startMode(b.dataset.m));
 async function boot(){
@@ -857,5 +862,6 @@ function wireDict(d){ dict = d; if (d) { d.onFinal(({text}) => { const a = $("#a
 boot();
 }
 </script>
+<script src="lessons.js"></script>
 </body>
 </html>
