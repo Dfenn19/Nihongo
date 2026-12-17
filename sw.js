@@ -1,6 +1,6 @@
 // Offline support. The version changes whenever any app file changes.
-const CACHE = "jp-practice-l1s8";
-const SHELL = ["./", "index.html", "core.js","lessons.js","lessons.json", "n4.json", "listening.json", "grammar.json", "verbs.json", "phrases.json", "n5.json", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png"];
+const CACHE = "jp-practice-l1s9";
+const SHELL = ["./", "index.html", "core.js","lessons.js","lessons.json", "n4.json", "listening.json", "grammar.json", "verbs.json", "phrases.json", "n5.json", "exam5.json", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, {cache: "reload"})))).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("jp-practice-") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {

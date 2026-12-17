@@ -849,7 +849,7 @@
   // dialogues
   function playDlg(d, slow) {
     const ls = d.lines.slice();
-    const step = () => { const l = ls.shift(); if (l) A.speak(l[1], slow, () => setTimeout(step, 450)); };
+    const step = () => { const l = ls.shift(); if (l) A.speak(l[1], slow, () => setTimeout(step, 700), { who: l[0] }); };
     step();
   }
   function qDlg(di) {

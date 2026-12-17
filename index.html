@@ -200,6 +200,13 @@ details.fold>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 .qcard b{display:block;font-size:19px}.qcard span{color:var(--mute);font-size:14px}
 .dots{display:flex;gap:5px;margin:-4px 0 14px}.dots i{width:22px;height:5px;border-radius:3px;background:var(--line)}.dots i.d{background:var(--ai)}.dots i.on{background:var(--shu)}
 button.opt{background:var(--bg);text-align:left;width:100%}
+.exbar{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;background:var(--bg);padding:10px 0 12px;margin-bottom:10px;border-bottom:1.5px solid var(--line)}
+.exclock{margin-left:auto;font-size:26px;font-weight:900;font-variant-numeric:tabular-nums}
+.exclock.low{color:var(--shu)}
+.exbar .btn{min-height:40px}
+#ex-body.paused{filter:blur(9px);pointer-events:none;user-select:none}
+.exopt{display:flex;gap:10px;align-items:center;font-weight:700;margin:6px 0 10px}
+.exopt input{width:22px;height:22px;accent-color:var(--ai)}
 #toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;max-width:min(92vw,480px);font-size:15px;transition:.25s;z-index:10}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 </style>
@@ -226,7 +233,7 @@ let dict = null, tts = null, jaVoice = null, store = null, syncNote = "Saved on 
 
 // ---------- storage ----------
 function loadLocal(){ try { const j = JSON.parse(localStorage.getItem("jp-practice") || "null"); if (j) S = merge(j); } catch(e){} }
-function merge(j){ const set = Object.assign({...DEF}, j.set||{}); if (!set.v2) { set.v2 = 1; if (set.lesson === 33) set.lesson = 35; } return {srs:Object.assign({g:{},v:{},p:{},d:{},w:{},k:{}}, j.srs||{}), set, day:j.day||{n:0}, mock:j.mock||[], log:j.log||{}, quiz:j.quiz||[], lessons:j.lessons||{}, xp:j.xp||0, goal:j.goal||null, ref:j.ref||null, n4:j.n4||{}, ts:j.ts||0}; }
+function merge(j){ const set = Object.assign({...DEF}, j.set||{}); if (!set.v2) { set.v2 = 1; if (set.lesson === 33) set.lesson = 35; } if (!set.v3) { set.v3 = 1; set.slow = false; } return {srs:Object.assign({g:{},v:{},p:{},d:{},w:{},k:{}}, j.srs||{}), set, day:j.day||{n:0}, mock:j.mock||[], log:j.log||{}, quiz:j.quiz||[], lessons:j.lessons||{}, xp:j.xp||0, goal:j.goal||null, ref:j.ref||null, n4:j.n4||{}, ts:j.ts||0}; }
 const dirty = new Set(); let saveT = null, writing = Promise.resolve();
 function save(kinds){
   S.ts = Date.now();
@@ -275,7 +282,8 @@ if ("speechSynthesis" in window) { pickVoice(); try { speechSynthesis.addEventLi
 try { voiceMode = JSON.parse(localStorage.getItem("jp-voice-mode") || "null"); } catch(e){}
 // Ways to ask for Japanese, tried in order until one plays: each voice with a proper "ja-JP" tag, then the language alone.
 function voiceModes(){ const m = jaVoices.map(v => ({voice: v.voiceURI || v.name})); m.push({voice: null}); if (voiceMode) { const k = JSON.stringify(voiceMode); m.sort((a, b) => (JSON.stringify(b) === k) - (JSON.stringify(a) === k)); } return m; }
-function speakBrowser(text, slow, then){
+function speakBrowser(text, slow, then, o){
+  o = o || {};
   const ss = window.speechSynthesis, modes = voiceModes();
   const attempt = n => {
     const mode = modes[n];
@@ -283,7 +291,8 @@ function speakBrowser(text, slow, then){
     const u = new SpeechSynthesisUtterance(text);
     const v = mode.voice && jaVoices.find(x => (x.voiceURI || x.name) === mode.voice);
     if (v) u.voice = v;
-    u.lang = "ja-JP"; u.rate = slow ? .65 : .95; u.volume = 1;
+    // Normal speed is the real test's speed; conversations use a lower and a higher voice for the man and the woman.
+    u.lang = "ja-JP"; u.rate = slow ? .75 : 1; u.volume = 1; u.pitch = o.who === "男" ? .82 : o.who === "女" || o.who === "先生" ? 1.18 : 1;
     let started = false, failed = false;
     u.onstart = () => { started = true; if (JSON.stringify(voiceMode) !== JSON.stringify(mode)) { voiceMode = mode; try { localStorage.setItem("jp-voice-mode", JSON.stringify(mode)); } catch(e){} } };
     u.onend = () => { if (liveUtter === u) liveUtter = null; if (started && then) then(); };
@@ -309,15 +318,15 @@ function playClip(text, slow, then){
   a.play().catch(() => { curClip = null; if (!navigator.onLine) toast("This recording isn't saved for offline use yet. Settings → Download all audio."); else speakPhone(text, slow, then); });
   return true;
 }
-function speak(s, slow, then){
+function speak(s, slow, then, o){
   const text = speakText(s); slow = slow ?? S.set.slow;
-  if (playClip(text, slow, then)) return;
-  speakPhone(voiceText(s), slow, then);
+  if (!(o && o.who) && playClip(text, slow, then)) return;
+  speakPhone(voiceText(s), slow, then, o);
 }
-function speakPhone(text, slow, then){
+function speakPhone(text, slow, then, o){
   if (!jaVoice) pickVoice();
   if (tts && !jaVoice) { tts.speak(text, {language:"ja", rate: slow ? .7 : 1}).then(() => then && then()).catch(()=>{}); return; }
-  if ("speechSynthesis" in window) { try { speakBrowser(text, slow, then); return; } catch(e){} }
+  if ("speechSynthesis" in window) { try { speakBrowser(text, slow, then, o); return; } catch(e){} }
   if (tts) { tts.speak(text, {language:"ja", rate: slow ? .7 : 1}).then(() => then && then()).catch(()=>{}); return; }
   toast("This browser can't play Japanese audio. Open the app in Chrome.");
 }
@@ -398,6 +407,7 @@ function startMode(m){
   $("#main").classList.toggle("two", m !== "notes" && m !== "settings" && m !== "lessons");
   if (m === "lessons") { cur = null; return window.LESSONS ? LESSONS.open() : null; }
   if (m === "notes") return renderNotes();
+  stopExTimer(); try { speechSynthesis.cancel(); } catch(e){}
   if (m === "test") return renderTestIntro();
   if (m === "progress") return renderProgress();
   if (m === "settings") return renderSettings();
@@ -551,7 +561,7 @@ function renderSettings(){
     <label for="s-newk">New N5 kanji words a day<input id="s-newk" type="number" min="0" max="50" value="${s.newk}"></label>
     <label for="s-furi">Show furigana on answers<input id="s-furi" type="checkbox" ${s.furi?"checked":""}></label>
     <label for="s-auto">Play audio automatically<input id="s-auto" type="checkbox" ${s.autoplay?"checked":""}></label>
-    <label for="s-slow">Slow audio by default<input id="s-slow" type="checkbox" ${s.slow?"checked":""}></label>
+    <label for="s-slow">Slow audio by default<span>Leave this off: normal speed is the real test's speed. Use the Slow button only to check something you missed.</span><input id="s-slow" type="checkbox" ${s.slow?"checked":""}></label>
     <div class="pane" style="background:var(--panel)"><b>Test audio</b>${STANDALONE ? `<label for="s-voice" style="margin-top:8px">Voice<select id="s-voice" style="width:auto"><option value="clips" ${s.voice !== "phone" ? "selected" : ""}>App recordings</option><option value="phone" ${s.voice === "phone" ? "selected" : ""}>Phone's voice</option></select></label>` : ""}<p class="note" style="margin:4px 0 10px" id="au-rep"></p><div class="row" style="margin-top:0"><button class="btn ghostb" id="au-test">▶ Play 「こんにちは。日本語の練習をしましょう。」</button>${STANDALONE ? `<button class="btn ghostb" id="au-dl">Download all audio for offline (40 MB)</button>` : ""}</div>
       <details class="fold"><summary>Still silent?</summary><p>Turn up the <b>media</b> volume (not the ringer). Then on the phone open <b>Settings → System → Languages → Text-to-speech output</b>, choose <b>Speech Services by Google</b>, open its settings, then <b>Install voice data</b> and download <b>Japanese</b>. The menu names can differ slightly between Android versions.</p></details></div>
     <div class="pane" style="background:var(--panel)"><b>Back up or move your progress</b><p class="note" style="margin:4px 0 10px">Copy your progress here and paste it into the other version of the app (or keep it somewhere safe).</p>
@@ -655,13 +665,15 @@ function renderTestIntro(){
   $("#card").innerHTML = `<div class="meta"><span class="chip k">JLPT N5 practice</span></div><p class="ask">Short quizzes, one section at a time</p>
   <p>Each quiz is 10 questions or fewer and takes about 5 minutes. You see the answer straight after each question, and there's no timer.</p>
   <div class="qcards">${cards.map(([g, t, d]) => `<button class="qcard" data-quiz="${g}"><b>${t}</b><span>${d}</span></button>`).join("")}</div>
-  <details class="fold" style="margin-top:18px"><summary>Full practice test (about 45 questions, 20 minutes)</summary>
+  <div class="qcards" style="margin-top:14px"><button class="qcard" id="ex-open" style="border-color:var(--shu)"><b>Full mock exam</b><span>66 questions in three timed papers, 90 minutes, real-test listening. The closest thing to the day.</span></button></div>
+  <details class="fold" style="margin-top:18px"><summary>Practice test (45 questions, untimed)</summary>
   <p>All sections in one go, marked at the end with a score out of 180 and the pass lines. Try it once the short quizzes feel comfortable.</p>
   <p class="note">These are practice questions made from the app's material, not official JLPT questions, and the real test's scores are scaled, so treat the result as a guide.</p>
   <div class="row"><button class="btn" id="go">Start the full practice test</button></div></details>`;
   $("#side").innerHTML = readinessHTML();
   $("#card").querySelectorAll("[data-quiz]").forEach(b => b.onclick = () => startQuiz(b.dataset.quiz));
   $("#go").onclick = () => { MOCK = buildMock(); renderMock(false); };
+  $("#ex-open").onclick = () => renderExamIntro();
 }
 function renderMock(marked){
   const secs = [["lk","Vocabulary, grammar and reading"],["li","Listening"]];
@@ -782,6 +794,112 @@ function drawTrend(mk){
   };
   const ro = new ResizeObserver(draw); ro.observe(s); draw();
 }
+// ---------- full N5 mock exam (timed, real-test format) ----------
+let EXD = null, EX = null, exTimer = null;
+const uline = s => ruby(s).replace(/〈/g, "<u>").replace(/〉/g, "</u>");
+function loadExam(){ return EXD ? Promise.resolve(EXD) : fetch("exam5.json").then(r => r.json()).then(d => (EXD = d)); }
+function exMcq(type, prompt, correct, wrong, extra){ const opts = shuffle([correct, ...wrong]); return Object.assign({sec:"lk", type, prompt, opts, ans: opts.indexOf(correct), ruby: true}, extra || {}); }
+function buildExam(){
+  const z = {kr:0, or:0, me:0, pa:0, st:0, rd:0, lm:0, rs:0};
+  const p1 = buildMock({...z, kr:7, or:5});
+  pick(EXD.ctx, 6).forEach(c => p1.push(exMcq("文脈規定 · word in context", `<span class="qjp">${ruby(c.s)}</span>`, c.o[0], c.o.slice(1), {why: c.why})));
+  pick(EXD.para, 3).forEach(c => p1.push(exMcq("言い換え · same meaning", `<span class="qjp">${uline(c.s)}</span><br><span class="note">Which sentence means about the same as the underlined part?</span>`, c.o[0], c.o.slice(1), {why: c.why})));
+  const p2 = buildMock({...z, pa:9}).concat(buildMock({...z, st:4}));
+  p2.forEach(q => { q.prompt = q.prompt.replace(/<br><span class="note">[^<]*<\/span>$/, ""); }); // no English hints in the real exam
+  const tg = pick(EXD.tg, 1)[0];
+  tg.b.forEach((b, i) => p2.push(exMcq("文章の文法 · grammar in a passage", (i === 0 ? `<div class="passage">${ruby(tg.t)}</div>` : "") + `<p class="qjp">${ruby("（" + "１２３４"[i] + "）に 何[なに]を 入[い]れますか。")}</p>`, b.o[0], b.o.slice(1), {why: b.why})));
+  p2.push(...buildMock({...z, rd:4}));
+  const p3 = [];
+  const dl = k => pick(EXD.dlg.filter(d => d.k === k), k === "task" ? 7 : 6).forEach(d => { const opts = shuffle(d.o.slice()); p3.push({sec:"li", type: k === "task" ? "課題理解 · task" : "ポイント理解 · key point", dlg:d, opts, ans: opts.indexOf(d.o[0]), ruby:true, why:d.why}); });
+  dl("task"); dl("point");
+  pick(EXD.verbal, 5).forEach(v => { const opts = shuffle(v.o.slice()); p3.push({sec:"li", type:"発話表現 · what do you say?", verbal:v, opts, ans: opts.indexOf(v.o[0]), ruby:true, hide:true, why:v.why}); });
+  pick(N5.resp, 6).forEach(([q, o]) => { const opts = shuffle(o.slice()); p3.push({sec:"li", type:"即時応答 · best reply", quick:q, opts, ans: opts.indexOf(o[0]), ruby:true, hide:true}); });
+  return [{name:"Vocabulary", jp:"言語知識（文字・語彙）", mins:20, qs:p1}, {name:"Grammar and reading", jp:"言語知識（文法）・読解", mins:40, qs:p2}, {name:"Listening", jp:"聴解", mins:30, qs:p3}];
+}
+// Real-test audio: narrator sets the scene and reads the question, the conversation plays at normal speed, the question is read again.
+let chainId = 0;
+function sayChain(parts, done){
+  const id = ++chainId; // starting a new recording stops the previous one
+  const go = i => { if (id !== chainId) return; const p = parts[i]; if (!p) { if (done) done(); return; } speak(p[0], false, () => setTimeout(() => go(i + 1), p[2] ?? 700), p[1] ? {who: p[1]} : {who: "ナ"}); };
+  go(0);
+}
+function playExamItem(q, done){
+  if (q.dlg) {
+    const d = q.dlg, who = new Set(d.lines.map(l => l[0]));
+    const scene = who.has("先生") ? "先生[せんせい]が 話[はな]して います。" : who.has("男") && who.has("女") ? "男[おとこ]の 人[ひと]と 女[おんな]の 人[ひと]が 話[はな]して います。" : "話[はな]して います。";
+    sayChain([[scene + d.qj, null, 1200], ...d.lines.map(l => [l[1], l[0], 700]), [d.qj, null, 400]], done);
+  } else if (q.verbal) sayChain([[q.verbal.sj, null, 1000], ...q.opts.map((o, i) => [`${i + 1}。 ${o}`, null, 900])], done);
+  else if (q.quick) { const a = Math.random() < .5 ? "男" : "女", b = a === "男" ? "女" : "男"; sayChain([[q.quick, a, 1000], ...q.opts.map((o, i) => [`${i + 1}。 ${o}`, b, 900])], done); }
+}
+function renderExamIntro(){
+  cur = null;
+  $("#card").innerHTML = `<div class="meta"><span class="chip k">JLPT N5 mock exam</span></div><p class="ask">The full exam: 66 questions, 90 minutes</p>
+  <p>Three timed papers, like the real test: <b>vocabulary</b> (21 questions, 20 min), <b>grammar and reading</b> (21 questions, 40 min) and <b>listening</b> (24 questions, 30 min). It's marked at the end with your score out of 180, the pass lines, and a full review with explanations and the listening scripts.</p>
+  <p>The listening works like the real one: normal speed, a man's and a woman's voice, the question read before and after each conversation, and for the last two parts the answer choices are spoken, not printed.</p>
+  <label class="exopt"><input type="checkbox" id="ex-once" checked> Play each recording only once, like the real test</label>
+  <p class="note">Use headphones for the listening paper. Switching to another tab ends the exam. These are practice questions, not official JLPT ones, and real scores are scaled, so treat the result as a guide.</p>
+  <div class="row"><button class="btn" id="ex-start">Start the mock exam</button><button class="btn ghostb" id="ex-back">Back</button></div>`;
+  $("#ex-back").onclick = () => renderTestIntro();
+  $("#ex-start").onclick = () => { const once = $("#ex-once").checked; loadExam().then(() => { EX = {papers: buildExam(), pi: 0, once}; startPaper(); }).catch(() => toast("Couldn't load the exam. Open the app once while online.")); };
+}
+function stopExTimer(){ if (exTimer) { clearInterval(exTimer); exTimer = null; } }
+function startPaper(){
+  const P = EX.papers[EX.pi]; P.left = P.mins * 60; EX.paused = false;
+  renderPaper();
+  stopExTimer();
+  exTimer = setInterval(() => {
+    if (EX.paused) return;
+    P.left--; const c = $("#ex-clock"); if (c) { c.textContent = `${Math.floor(Math.max(0, P.left) / 60)}:${String(Math.max(0, P.left) % 60).padStart(2, "0")}`; c.classList.toggle("low", P.left <= 120); }
+    if (P.left <= 0) { stopExTimer(); toast("Time's up for this paper."); endPaper(); }
+  }, 1000);
+}
+function renderPaper(){
+  const P = EX.papers[EX.pi]; let n = EX.papers.slice(0, EX.pi).reduce((a, p) => a + p.qs.length, 0);
+  $("#card").innerHTML = `<div class="exbar"><b>${P.name}</b><span class="note">${P.jp}</span><span id="ex-clock" class="exclock">${P.mins}:00</span><button class="btn ghostb" id="ex-pause">Pause</button></div><div id="ex-body">` +
+    P.qs.map((q, qi) => `<fieldset class="q"><legend><span class="qn">${++n}</span> ${esc(q.type)}</legend><div class="qp">${q.dlg ? `<p class="qjp">${ruby(q.dlg.qj)}</p>` : q.verbal ? `<p>${esc(q.verbal.en)}</p>` : q.quick ? `<p class="note">Listen to the sentence and the three replies.</p>` : q.prompt}${q.dlg || q.verbal || q.quick ? `<p><button class="play" data-ex="${qi}">▶ Play</button></p>` : ""}</div>
+      <div class="opts">${q.opts.map((o, oi) => `<label class="opt"><input type="radio" name="x${qi}" value="${oi}" ${q.pick === oi ? "checked" : ""}><span>${q.hide ? (oi + 1) : ruby(o)}</span></label>`).join("")}</div></fieldset>`).join("") +
+    `</div><div class="row"><button class="btn" id="ex-end">${EX.pi < 2 ? "Finish this paper" : "Finish and mark the exam"}</button><span class="note" id="ex-unans"></span></div>`;
+  $("#side").innerHTML = `<div class="pane"><h2>Paper ${EX.pi + 1} of 3</h2><p>${P.qs.length} questions in ${P.mins} minutes. Unanswered questions count as wrong, so guess rather than leave a gap.</p>${EX.pi === 2 ? `<p>${EX.once ? "Each recording plays once." : "You can replay recordings."} The answer choices for the last ${P.qs.filter(q => q.hide).length} questions are spoken, not printed: listen for 1, 2 and 3.</p>` : ""}</div>`;
+  $("#card").querySelectorAll("input[type=radio]").forEach(r => r.onchange = () => { P.qs[+r.name.slice(1)].pick = +r.value; });
+  $("#card").querySelectorAll("[data-ex]").forEach(b => b.onclick = () => { const q = P.qs[+b.dataset.ex]; if (EX.once && q.played) return; q.played = true; if (EX.once) { b.disabled = true; b.textContent = "Playing…"; } playExamItem(q, () => { if (EX.once) b.textContent = "Played"; }); });
+  $("#ex-pause").onclick = () => { EX.paused = !EX.paused; $("#ex-pause").textContent = EX.paused ? "Resume" : "Pause"; $("#ex-body").classList.toggle("paused", EX.paused); };
+  $("#ex-end").onclick = () => { const left = P.qs.filter(q => q.pick === undefined).length; if (left && $("#ex-end").dataset.sure !== "1") { $("#ex-unans").textContent = `${left} unanswered. Press again to finish anyway.`; $("#ex-end").dataset.sure = "1"; return; } stopExTimer(); endPaper(); };
+  window.scrollTo({top: 0});
+}
+function endPaper(){
+  try { speechSynthesis.cancel(); } catch(e){}
+  if (EX.pi < 2) {
+    const nx = EX.papers[EX.pi + 1]; EX.pi++;
+    $("#card").innerHTML = `<div class="done"><h2>Paper ${EX.pi} done</h2><p>Next: <b>${nx.name}</b>, ${nx.qs.length} questions in ${nx.mins} minutes.${EX.pi === 2 ? " Get your headphones ready." : ""} Take a short break if you like; the clock starts when you press the button.</p><div class="row" style="justify-content:center"><button class="btn" id="ex-next">Start ${nx.name.toLowerCase()}</button></div></div>`;
+    $("#ex-next").onclick = () => startPaper(); window.scrollTo({top: 0}); return;
+  }
+  markExam();
+}
+function markExam(){
+  const all = EX.papers.flatMap(p => p.qs), sc = s => { const q = all.filter(x => x.sec === s); return q.filter(x => x.pick === x.ans).length / (q.length || 1); };
+  const lk = Math.round(120 * sc("lk")), li = Math.round(60 * sc("li")), pass = lk >= 38 && li >= 19 && lk + li >= 80;
+  S.mock.push({t: Date.now(), lk, li, ex: 1}); S.mock = S.mock.slice(-30); save(["meta"]);
+  const types = {}; all.forEach(q => { const t = types[q.type] = types[q.type] || [0, 0]; t[1]++; if (q.pick === q.ans) t[0]++; });
+  let n = 0;
+  const review = EX.papers.map(P => `<h2 class="sech">${P.name}</h2>` + P.qs.map(q => {
+    const ok = q.pick === q.ans; n++;
+    const script = q.dlg ? `<div class="passage"><p class="qjp" style="margin:0 0 6px">${ruby(q.dlg.qj)}</p>${q.dlg.lines.map(l => `<p style="margin:2px 0"><b class="note">${l[0] === "男" ? "Man" : l[0] === "女" ? "Woman" : l[0] === "先生" ? "Teacher" : esc(l[0])}</b> ${ruby(l[1])}</p>`).join("")}</div>` : q.verbal ? `<p class="qjp">${ruby(q.verbal.sj)}</p>` : q.quick ? `<p class="qjp">${ruby(q.quick)}</p>` : "";
+    return `<fieldset class="q ${ok ? "right" : "wrong"}"><legend><span class="qn">${n}</span> ${esc(q.type)}</legend><div class="qp">${q.dlg || q.verbal || q.quick ? script : q.prompt}</div>
+      <div class="opts">${q.opts.map((o, oi) => `<div class="opt ${oi === q.ans ? "is" : ""} ${oi === q.pick && oi !== q.ans ? "no" : ""}">${q.hide ? `<b>${oi + 1}</b> ` : ""}<span>${ruby(o)}</span></div>`).join("")}</div>
+      ${q.why ? `<p class="note" style="margin:8px 0 0">${esc(q.why)}</p>` : ""}${q.dlg || q.verbal || q.quick ? `<p><button class="play" data-rv="${n - 1}">▶ Play again</button></p>` : ""}</fieldset>`;
+  }).join("")).join("");
+  $("#card").innerHTML = `<div class="score"><div class="stamp ${pass ? "" : "miss"}" style="float:right">${pass ? "合格" : "もう少し"}<small>${pass ? "pass level" : "not yet"}</small></div><p class="ask">${lk + li} / 180</p>
+    <div class="bar"><div class="bl"><span>Vocabulary, grammar and reading</span><b>${lk} / 120</b></div><div class="bt"><i style="width:${lk / 1.2}%"></i><em style="left:${38 / 1.2}%"></em></div></div>
+    <div class="bar"><div class="bl"><span>Listening</span><b>${li} / 60</b></div><div class="bt"><i style="width:${li / .6}%"></i><em style="left:${19 / .6}%"></em></div></div>
+    <p class="note">The line on each bar is the minimum for that section. Overall pass mark: 80.</p>
+    <table class="conj">${Object.entries(types).map(([t, [r, m]]) => `<tr><td>${esc(t)}</td><td>${r} / ${m}</td></tr>`).join("")}</table>
+    <div class="row"><button class="btn" id="ex-again">New mock exam</button><button class="btn ghostb" id="ex-back2">Back to N5 test</button></div></div>` + review;
+  const allq = all;
+  $("#card").querySelectorAll("[data-rv]").forEach(b => b.onclick = () => playExamItem(allq[+b.dataset.rv]));
+  $("#ex-again").onclick = () => renderExamIntro(); $("#ex-back2").onclick = () => renderTestIntro();
+  $("#side").innerHTML = readinessHTML(); window.scrollTo({top: 0});
+}
+
 // ---------- short N5 quizzes ----------
 const QUIZ = {vocab:{kr:4,or:3,me:3,pa:0,st:0,rd:0,lm:0,rs:0}, grammar:{kr:0,or:0,me:0,pa:7,st:3,rd:0,lm:0,rs:0}, reading:{kr:0,or:0,me:0,pa:0,st:0,rd:3,lm:0,rs:0}, listening:{kr:0,or:0,me:0,pa:0,st:0,rd:0,lm:5,rs:5}};
 let QZ = null;
@@ -809,7 +927,7 @@ function renderQuiz(){
 
 // ---------- standalone extras, backup ----------
 const STANDALONE = !!window.APP_STANDALONE;
-const APP_VERSION = "18 Dec, more N5 test questions";
+const APP_VERSION = "18 Dec, full mock exam";
 const RECORD = STANDALONE && !!(navigator.mediaDevices && window.MediaRecorder);
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
