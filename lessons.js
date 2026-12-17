@@ -228,7 +228,7 @@
     ["だけ","しか","しか needs a negative verb after it; だけ is \"only\" with a positive verb."]];
   function jpVariants(jp) {
     const out = [], add = (s, why, cat) => { if (s && s !== jp && !out.some(o => o.s === s)) out.push({ s, why, cat }); };
-    const m = jp.match(new RegExp("(" + ENDS.join("|") + ")([。？！]?)$"));
+    const m = jp.match(new RegExp("(" + ENDS.join("|") + ")((?:ね|よ|よね)?[。？！]?)$"));
     if (m) (ENDSW[m[1]] || []).forEach(w => add(jp.slice(0, m.index) + w + m[2], `「〜${w}」is ${ENDL[w]}, but the English needs「〜${m[1]}」, ${ENDL[m[1]]}.`, "end"));
     GSW.forEach(([a, b, why]) => { if (jp.includes(a)) add(jp.replace(a, b), why, "gram"); });
     const toks = jp.split(" ");

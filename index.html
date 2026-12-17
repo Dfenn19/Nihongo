@@ -211,6 +211,8 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ruby = s => JP.parse(s).map(p => p.r ? `<ruby>${esc(p.t)}<rt>${esc(p.r)}</rt></ruby>` : esc(p.t)).join("");
 const speakText = s => JP.plain(s).replace(/\s+/g, "");
+// For the phone's voice: single kanji (町, 方, 人, 日…) can be read several ways, so send their furigana reading instead.
+const voiceText = s => JP.parse(s).map(p => p.r && /^[\u3005\u4e00-\u9fff]$/.test(p.t) ? p.r : p.t).join("").replace(/\s+/g, "");
 const FORMS = [["masu","polite (〜ます)"],["neg","polite negative (〜ません)"],["past","polite past (〜ました)"],["pneg","polite past negative (〜ませんでした)"],["plneg","plain negative (ない-form)"],["ppast","plain past (た-form)"],["ppneg","plain past negative (〜なかった)"],["te","て-form"],["pot","potential (can …)"],["vol","volitional (let's …)"],["ba","conditional (〜ば)"],["imp","imperative (command)"],["pas","passive (〜られる)"],["cau","causative (make / let …)"]];
 const FL = Object.fromEntries(FORMS);
 const KINDS = {g:"Grammar", v:"Verbs", p:"Phrases", d:"Listening", w:"N5 words", k:"N5 kanji"};
@@ -310,7 +312,7 @@ function playClip(text, slow, then){
 function speak(s, slow, then){
   const text = speakText(s); slow = slow ?? S.set.slow;
   if (playClip(text, slow, then)) return;
-  speakPhone(text, slow, then);
+  speakPhone(voiceText(s), slow, then);
 }
 function speakPhone(text, slow, then){
   if (!jaVoice) pickVoice();
@@ -807,7 +809,7 @@ function renderQuiz(){
 
 // ---------- standalone extras, backup ----------
 const STANDALONE = !!window.APP_STANDALONE;
-const APP_VERSION = "17 Dec, harder homework options";
+const APP_VERSION = "17 Dec, clearer readings in audio";
 const RECORD = STANDALONE && !!(navigator.mediaDevices && window.MediaRecorder);
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
