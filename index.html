@@ -624,7 +624,7 @@ function buildMock(c){
     const pool = PARTS.filter(x => x !== q.pt && !(["は","が","も"].includes(q.pt) && ["は","が","も"].includes(x)));
     qs.push(mcq("lk","文法 · particle", `<span class="qjp">${ruby(toks.join(" "))}</span><br><span class="note">${esc(q.en)}</span>`, q.pt, pick(pool, 3)));
   });
-  pick(G.filter(p => p.l <= 25).flatMap(p => p.ex).filter(e => e[0].split(" ").length >= 6), c.st + 4).forEach(e => {
+  pick(G.filter(p => p.l <= 25).flatMap(p => p.ex).filter(e => e[0].split(" ").length >= 6).concat(N5.star || []), c.st + 4).forEach(e => {
     if (sn >= c.st) return;
     const t = e[0].split(" "); const st = Math.floor(Math.random() * (t.length - 5)); const four = t.slice(st, st + 4);
     if (new Set(four).size < 4) return; sn++;
@@ -651,7 +651,7 @@ function readinessHTML(){
 }
 function renderTestIntro(){
   cur = null;
-  const cards = [["vocab","Vocabulary","Kanji readings, which kanji, word meanings"],["grammar","Grammar","Particles and ★ sentence order"],["reading","Reading","Three short notes, letters and notices"],["listening","Listening","What did you hear? and the best reply"]];
+  const cards = [["vocab","Vocabulary","Kanji readings, which kanji, word meanings"],["grammar","Grammar","Particles and ★ sentence order"],["reading","Reading","Three of 33 short notes, letters and notices"],["listening","Listening","What did you hear? and the best reply"]];
   $("#card").innerHTML = `<div class="meta"><span class="chip k">JLPT N5 practice</span></div><p class="ask">Short quizzes, one section at a time</p>
   <p>Each quiz is 10 questions or fewer and takes about 5 minutes. You see the answer straight after each question, and there's no timer.</p>
   <div class="qcards">${cards.map(([g, t, d]) => `<button class="qcard" data-quiz="${g}"><b>${t}</b><span>${d}</span></button>`).join("")}</div>
@@ -809,7 +809,7 @@ function renderQuiz(){
 
 // ---------- standalone extras, backup ----------
 const STANDALONE = !!window.APP_STANDALONE;
-const APP_VERSION = "17 Dec, clearer readings in audio";
+const APP_VERSION = "18 Dec, more N5 test questions";
 const RECORD = STANDALONE && !!(navigator.mediaDevices && window.MediaRecorder);
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
