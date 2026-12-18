@@ -58,6 +58,7 @@ rt{font-size:.5em;font-weight:500;color:var(--mute)}
     <button role="tab" data-m="w">N5 words<span class="n" id="n-w"></span></button>
     <button role="tab" data-m="k">N5 kanji<span class="n" id="n-k"></span></button>
     <button role="tab" data-m="test">N5 test</button>
+    <button role="tab" data-m="counters">Counters</button>
     <button role="tab" data-m="progress">Progress</button>
     <button role="tab" data-m="notes">Grammar notes</button>
     <button role="tab" data-m="settings">Settings</button>
@@ -200,6 +201,15 @@ details.fold>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex
 .qcard b{display:block;font-size:19px}.qcard span{color:var(--mute);font-size:14px}
 .dots{display:flex;gap:5px;margin:-4px 0 14px}.dots i{width:22px;height:5px;border-radius:3px;background:var(--line)}.dots i.d{background:var(--ai)}.dots i.on{background:var(--shu)}
 button.opt{background:var(--bg);text-align:left;width:100%}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.4em,1fr));gap:6px;margin:8px 0}
+.cgrid>div{background:var(--panel);border-radius:10px;padding:6px 8px;display:flex;flex-direction:column;gap:2px}
+.cgrid.cal7{grid-template-columns:repeat(auto-fill,minmax(8.2em,1fr))}
+.cn{font-size:13px;color:var(--mute);font-weight:700}
+.cnum{border:0;background:none;padding:2px 0;text-align:left;font-size:17px;font-weight:700;color:var(--ink);cursor:pointer}
+.cnum.irr,.irrk{color:var(--shu)}
+.cblock>summary{font-size:20px}
+.rel td{vertical-align:top;min-width:7em}
+.cscroll{overflow-x:auto;max-width:100%}
 .exbar{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;background:var(--bg);padding:10px 0 12px;margin-bottom:10px;border-bottom:1.5px solid var(--line)}
 .exclock{margin-left:auto;font-size:26px;font-weight:900;font-variant-numeric:tabular-nums}
 .exclock.low{color:var(--shu)}
@@ -409,6 +419,7 @@ function startMode(m){
   if (m === "notes") return renderNotes();
   stopExTimer(); try { speechSynthesis.cancel(); } catch(e){}
   if (m === "test") return renderTestIntro();
+  if (m === "counters") return renderCounters();
   if (m === "progress") return renderProgress();
   if (m === "settings") return renderSettings();
   queue = m === "today" ? buildToday() : buildQueue([m]);
@@ -900,25 +911,126 @@ function markExam(){
   $("#side").innerHTML = readinessHTML(); window.scrollTo({top: 0});
 }
 
+// ---------- counters, dates, times and prices ----------
+let CT = null;
+const NK = ["", "いち", "に", "さん", "よん", "ご", "ろく", "なな", "はち", "きゅう", "じゅう"];
+function loadCounters(){ return CT ? Promise.resolve(CT) : fetch("counters.json").then(r => r.json()).then(d => (CT = d)); }
+function numKana(n){
+  if (!n) return "ぜろ"; let s = "";
+  const man = Math.floor(n / 10000); if (man) s += numKana(man) + "まん"; n %= 10000;
+  s += ["", "せん", "にせん", "さんぜん", "よんせん", "ごせん", "ろくせん", "ななせん", "はっせん", "きゅうせん"][Math.floor(n / 1000)]; n %= 1000;
+  s += ["", "ひゃく", "にひゃく", "さんびゃく", "よんひゃく", "ごひゃく", "ろっぴゃく", "ななひゃく", "はっぴゃく", "きゅうひゃく"][Math.floor(n / 100)]; n %= 100;
+  s += ["", "じゅう", "にじゅう", "さんじゅう", "よんじゅう", "ごじゅう", "ろくじゅう", "ななじゅう", "はちじゅう", "きゅうじゅう"][Math.floor(n / 10)];
+  return s + ["", "いち", "に", "さん", "よん", "ご", "ろく", "なな", "はち", "きゅう"][n % 10];
+}
+const yenKana = n => numKana(n).replace(/よん$/, "よ") + "えん";
+const MINK = ["", "いっぷん", "にふん", "さんぷん", "よんぷん", "ごふん", "ろっぷん", "ななふん", "はっぷん", "きゅうふん", "じゅっぷん"];
+function minKana(m){ if (m <= 10) return MINK[m]; const t = ["", "じゅう", "にじゅう", "さんじゅう", "よんじゅう", "ごじゅう"][Math.floor(m / 10)], o = m % 10; return o ? t + MINK[o] : t.replace(/う$/, "") + "っぷん"; }
+function hourKana(h){ return h <= 10 ? CT.c.find(c => c.c === "時").r[h - 1] : h === 11 ? "じゅういちじ" : "じゅうにじ"; }
+const timeKana = (h, m) => hourKana(h) + (m ? " " + minKana(m) : "");
+const dateKana = (mo, d) => CT.months[mo - 1] + " " + CT.dates[d - 1];
+const naive = (c, n) => NK[n] + c.b;
+const irregular = (c, n) => c.r[n - 1] !== naive(c, n);
+function wrongs(correct, extra, n, pool){ n = n || 3; const out = new Set(extra.filter(x => x && x !== correct)); variants(correct).forEach(v => out.add(v)); let w = shuffle([...out].filter(x => x !== correct)).slice(0, n); if (w.length < n) w = w.concat(shuffle((pool || []).filter(x => x !== correct && !w.includes(x))).slice(0, n - w.length)); return w; }
+function cq(type, prompt, correct, wr, extra){ const opts = shuffle([correct, ...wr]); return Object.assign({sec: "c", type, prompt, opts, ans: opts.indexOf(correct)}, extra || {}); }
+// question makers
+function qCount(){
+  const c = pick(CT.c.filter(c => c.c !== "時" && c.c !== "時間"), 1)[0];
+  const irr = [1,2,3,4,5,6,7,8,9,10].filter(n => irregular(c, n)), n = irr.length && Math.random() < .7 ? pick(irr, 1)[0] : 1 + Math.floor(Math.random() * 10);
+  const it = pick(CT.items.filter(i => i[2] === c.c), 1)[0];
+  const correct = c.r[n - 1], other = c.r.filter((_, i) => i !== n - 1);
+  return cq("読み方 · how do you read it?", `<span class="qbig">${n}${esc(c.c)}</span>${it ? `<br><span class="note">${ruby(it[0])}: ${esc(it[1])}</span>` : ""}`, correct, wrongs(correct, [naive(c, n), ...pick(other, 1)], 3, other), {why: c.note, say: correct});
+}
+function qWhich(){
+  const it = pick(CT.items, 1)[0], c = CT.c.find(x => x.c === it[2]);
+  const others = pick(CT.c.filter(x => x.c !== c.c && !["時","時間","分","円","年","週間","か月","番","回","歳"].includes(x.c)), 3);
+  const lab = x => `${x.c}（${x.b}）`;
+  return cq("助数詞 · which counter?", `<span class="qbig">${ruby(it[0])}</span><br><span class="note">How do you count ${esc(it[1])}?</span>`, lab(c), others.map(lab), {why: `${c.c} counts ${c.m}: ${CT.c.find(x => x.c === c.c).ex.replace(/\[[^\]]*\]/g, "")}.`, ruby: false});
+}
+function qDate(){
+  const mo = 1 + Math.floor(Math.random() * 12), hard = [1,2,3,4,5,6,7,8,9,10,14,20,24], d = Math.random() < .75 ? pick(hard, 1)[0] : 1 + Math.floor(Math.random() * 31);
+  const correct = dateKana(mo, d), mw = {4: "よんがつ", 7: "なながつ", 9: "きゅうがつ"}[mo] || pick(CT.months.filter((_, i) => i !== mo - 1), 1)[0];
+  if (Math.random() < .35) { // reverse: reading → date
+    const opts = new Set([`${mo}月${d}日`]); [d === 20 ? 2 : 20, d === 8 ? 4 : 8, d === 4 ? 14 : 4, d + 1 > 31 ? d - 1 : d + 1, d === 24 ? 4 : 24].forEach(x => opts.size < 4 && x !== d && opts.add(`${mo}月${x}日`));
+    return cq("日付 · which date is it?", `<span class="qbig">${esc(correct)}</span>`, `${mo}月${d}日`, [...opts].slice(1), {why: `${CT.dates[d - 1]} is the ${d}${d % 10 === 1 && d !== 11 ? "st" : d % 10 === 2 && d !== 12 ? "nd" : d % 10 === 3 && d !== 13 ? "rd" : "th"}. ${dateNote(d)}`, say: correct});
+  }
+  const dn = numKana(d) + "にち";
+  return cq("日付 · how do you read the date?", `<span class="qbig">${mo}月${d}日</span>`, correct, wrongs(correct, [CT.months[mo - 1] + " " + dn, mw + " " + CT.dates[d - 1], CT.months[mo - 1] + " " + CT.dates[(d % 31)]]), {why: dateNote(d) + (mo === 4 || mo === 7 || mo === 9 ? " Months: 4月 しがつ, 7月 しちがつ, 9月 くがつ." : ""), say: correct});
+}
+function dateNote(d){ return d <= 10 || d === 14 || d === 20 || d === 24 ? "Days 1 to 10, 14, 20 and 24 have their own readings (ついたち, ふつか … とおか, じゅうよっか, はつか, にじゅうよっか); the rest are number + にち." : "Most dates are just number + にち."; }
+function qTime(){
+  const h = 1 + Math.floor(Math.random() * 12), m = pick([0, 1, 3, 4, 5, 6, 8, 10, 15, 20, 30, 34, 40, 45, 50, 56, 18], 1)[0];
+  const correct = timeKana(h, m), hn = {4: "よんじ", 7: "ななじ", 9: "きゅうじ"}[h];
+  const ex = [hn && hn + (m ? " " + minKana(m) : ""), m ? hourKana(h) + " " + (numKana(m) + "ふん") : hourKana(h % 12 + 1)];
+  return cq("時間 · what time is it?", `<span class="qbig">${h}:${String(m).padStart(2, "0")}</span>`, correct, wrongs(correct, ex), {why: "Hours: 4時 よじ, 7時 しちじ, 9時 くじ. Minutes: ぷん after 1, 3, 4, 6, 8, 10; ふん after 2, 5, 7, 9.", say: correct});
+}
+function qPrice(){
+  const n = pick([300, 380, 600, 640, 800, 860, 1300, 1600, 1800, 3000, 3400, 3800, 6300, 8000, 8600, 12000, 14, 104, 3600], 1)[0];
+  const correct = yenKana(n);
+  const ex = [correct.replace("さんびゃく", "さんひゃく").replace("ろっぴゃく", "ろくひゃく").replace("はっぴゃく", "はちひゃく").replace("さんぜん", "さんせん").replace("はっせん", "はちせん"), correct.replace(/よえん$/, "よんえん"), yenKana(n + (n >= 1000 ? 1000 : 100))];
+  return cq("値段 · how much?", `<span class="qbig">${n.toLocaleString("en-AU")}円</span>`, correct, wrongs(correct, ex), {why: "Sound changes: 300 さんびゃく, 600 ろっぴゃく, 800 はっぴゃく, 3,000 さんぜん, 8,000 はっせん; 4円 is よえん.", say: correct});
+}
+function qListen(){
+  const r = Math.random();
+  let say, correct, wr;
+  if (r < .3) { const c = pick(CT.c.filter(c => !["時","時間","円"].includes(c.c)), 1)[0], n = 1 + Math.floor(Math.random() * 10); say = c.r[n - 1]; correct = `${n}${c.c}`; const alt = shuffle([1, 3, 6, 8, 10, 4, 7].filter(x => x !== n)); wr = [`${alt[0]}${c.c}`, `${alt[1]}${c.c}`, `${n}${pick(CT.c.filter(x => x.c !== c.c && x.c.length === 1), 1)[0].c}`, `${alt[2]}${c.c}`]; }
+  else if (r < .55) { const mo = 1 + Math.floor(Math.random() * 12), d = pick([1,2,3,4,5,6,7,8,9,10,14,20,24], 1)[0]; say = dateKana(mo, d); correct = `${mo}月${d}日`; wr = [`${mo}月${d === 20 ? 2 : 20}日`, `${mo}月${d === 8 ? 4 : 8}日`, `${mo === 4 ? 7 : mo === 7 ? 4 : mo % 12 + 1}月${d}日`, `${mo}月${d === 4 ? 14 : 4}日`, `${mo}月${d === 24 ? 14 : 24}日`]; }
+  else if (r < .8) { const h = 1 + Math.floor(Math.random() * 12), m = pick([0, 5, 10, 15, 20, 30, 40, 45], 1)[0]; say = timeKana(h, m); const f = (a, b) => `${a}:${String(b).padStart(2, "0")}`; correct = f(h, m); wr = [f(h === 4 ? 7 : h === 7 ? 4 : h % 12 + 1, m), f(h, m === 45 ? 40 : 45), f(h === 9 ? 1 : 9, m), f(h, (m + 15) % 60), f((h + 4) % 12 + 1, m)]; }
+  else { const n = pick([380, 640, 860, 1300, 1600, 3800, 8600], 1)[0]; say = yenKana(n); correct = `${n.toLocaleString("en-AU")}円`; wr = [`${(n + 300).toLocaleString("en-AU")}円`, `${(n - 100).toLocaleString("en-AU")}円`, `${(n * 2).toLocaleString("en-AU")}円`]; }
+  wr = [...new Set(wr)].filter(x => x !== correct).slice(0, 3);
+  return cq("聴解 · what did you hear?", `<button class="play" data-q="${esc(say)}">▶ Play</button><button class="play" data-q="${esc(say)}" data-slow="1">Slow</button>`, correct, wr, {reveal: say, sec: "li"});
+}
+const CQUIZ = {"c-count": ["Counters", () => [qCount, qCount, qCount, qCount, qWhich, qWhich, qWhich, qListen, qListen, qCount]],
+  "c-date": ["Dates", () => [qDate, qDate, qDate, qDate, qDate, qDate, qDate, qListen, qListen, qDate]],
+  "c-time": ["Time and prices", () => [qTime, qTime, qTime, qTime, qPrice, qPrice, qPrice, qListen, qListen, qTime]],
+  "c-mix": ["Everything mixed", () => [qCount, qCount, qWhich, qDate, qDate, qTime, qTime, qPrice, qListen, qListen]]};
+function buildCounterQuiz(g){ return shuffle(CQUIZ[g][1]().map(f => f())); }
+function renderCounters(){
+  cur = null;
+  loadCounters().then(() => {
+    const cell = (k, irr) => `<button class="cnum ${irr ? "irr" : ""}" data-q="${esc(k)}">${esc(k)}</button>`;
+    const cards = [["c-count","Counters","How to read 3本, 6匹, 8冊… and which counter goes with what"],["c-date","Dates","ついたち to さんじゅういちにち, and the months"],["c-time","Time and prices","7:45, 9:04, ¥3,800, ¥860"],["c-mix","Everything mixed","A bit of all of it"]];
+    $("#card").innerHTML = `<div class="meta"><span class="chip k">Counters and numbers</span></div><p class="ask">Counters, dates, times and prices</p>
+      <p>These come up all over the N5 test, especially in listening: prices, times and dates. Quizzes are 10 questions with an explanation after each one. Every reading below is a button: tap it to hear it. <b class="irrk">Red</b> readings are the irregular ones worth learning.</p>
+      <div class="qcards">${cards.map(([g, t, d]) => `<button class="qcard" data-cq="${g}"><b>${t}</b><span>${d}</span></button>`).join("")}</div>
+      <h2 class="sech">Counters 1–10</h2><input class="search" id="cq-find" type="search" placeholder="Find a counter or a thing, e.g. 本 or shoes" aria-label="Find a counter">
+      <div id="cq-list">${CT.c.map(c => `<details class="lesson fold cblock" data-s="${esc((c.c + " " + c.b + " " + c.m + " " + c.ex.replace(/\[[^\]]*\]/g, "") + " " + CT.items.filter(i => i[2] === c.c).map(i => i[1]).join(" ")).toLowerCase())}"><summary>${esc(c.c)} <span class="note">（${esc(c.b)}） ${esc(c.m)}</span></summary>
+        <p class="note">${ruby(c.ex)}</p><div class="cgrid">${c.r.map((r, i) => `<div><span class="cn">${i + 1}${esc(c.c)}</span>${cell(r, irregular(c, i + 1))}</div>`).join("")}<div><span class="cn">何${esc(c.c)}</span>${cell(c.q, false)}</div></div><p class="watch">${esc(c.note)}</p></details>`).join("")}</div>
+      <h2 class="sech">Dates</h2><div class="cgrid cal7">${CT.dates.map((r, i) => `<div><span class="cn">${i + 1}日</span>${cell(r, r !== numKana(i + 1) + "にち")}</div>`).join("")}</div>
+      <h2 class="sech">Months</h2><div class="cgrid">${CT.months.map((r, i) => `<div><span class="cn">${i + 1}月</span>${cell(r, [4, 7, 9].includes(i + 1))}</div>`).join("")}<div><span class="cn">何月</span>${cell("なんがつ")}</div></div>
+      <h2 class="sech">Days of the week</h2><div class="cgrid">${CT.week.map(w => `<div><span class="cn">${esc(w[2])}</span>${cell(w[1])}<span class="note">${esc(w[0])}</span></div>`).join("")}</div>
+      <h2 class="sech">Before, now and after</h2><div class="cscroll"><table class="conj rel">${CT.rel.map(row => `<tr>${[0, 2, 4, 6, 8].map(i => `<td><b>${ruby(row[i])}</b><br><span class="note">${esc(row[i + 1])}</span></td>`).join("")}</tr>`).join("")}</table></div>
+      <h2 class="sech">Times</h2><div class="cgrid">${[1,2,3,4,5,6,7,8,9,10,11,12].map(h => `<div><span class="cn">${h}時</span>${cell(hourKana(h), [4, 7, 9].includes(h))}</div>`).join("")}</div>
+      <div class="cgrid" style="margin-top:8px">${[1,2,3,4,5,6,7,8,9,10,15,20,30,45].map(m => `<div><span class="cn">${m}分</span>${cell(minKana(m), /ぷん$/.test(minKana(m)))}</div>`).join("")}<div><span class="cn">30分</span>${cell("はん（半）")}</div></div>
+      <h2 class="sech">Hundreds and thousands</h2><div class="cgrid">${[100,200,300,400,500,600,700,800,900].map(n => `<div><span class="cn">${n}</span>${cell(numKana(n), [300, 600, 800].includes(n))}</div>`).join("")}</div>
+      <div class="cgrid" style="margin-top:8px">${[1000,2000,3000,4000,5000,6000,7000,8000,9000,10000].map(n => `<div><span class="cn">${n.toLocaleString("en-AU")}</span>${cell(n === 1000 ? "せん" : numKana(n), [3000, 8000].includes(n))}</div>`).join("")}</div>`;
+    $("#side").innerHTML = `<div class="pane"><h2>The patterns</h2><p><b>っ and p-sounds:</b> 1, 6, 8 and 10 often double up: いっぽん, ろっぴき, はっさつ, じゅっこ.</p><p><b>3 voices the next sound:</b> さんぼん, さんびき, さんがい, さんぜん, さんびゃく.</p><p><b>4 and 7 and 9:</b> よじ, しちじ, くじ; よにん; しがつ, しちがつ, くがつ; よえん.</p><p><b>People:</b> ひとり, ふたり, then さんにん.</p><p><b>Dates 1–10, 14, 20, 24</b> use old Japanese numbers: ついたち, ふつか, みっか… はつか.</p>
+      ${(() => { const r = (S.quiz || []).filter(q => /^c-/.test(q.g)).slice(-8); return r.length ? `<h3>Recent quizzes</h3>${r.reverse().map(q => `<div class="bar"><div class="bl"><span>${esc(CQUIZ[q.g] ? CQUIZ[q.g][0] : q.g)}</span><b>${q.r}/${q.n}</b></div><div class="bt"><i style="width:${Math.round(100 * q.r / q.n)}%"></i></div></div>`).join("")}` : ""; })()}</div>`;
+    $("#card").querySelectorAll("[data-cq]").forEach(b => b.onclick = () => startQuiz(b.dataset.cq));
+    $("#card").querySelectorAll(".cnum").forEach(b => b.onclick = () => speak(b.dataset.q.replace(/（.*）/, ""), false));
+    $("#cq-find").oninput = e => { const q = e.target.value.trim().toLowerCase(); document.querySelectorAll(".cblock").forEach(d => { const hit = !q || d.dataset.s.includes(q); d.hidden = !hit; if (q) d.open = hit; }); };
+  }).catch(() => { $("#card").innerHTML = `<p class="hint">Couldn't load the counters. Open the app once while online.</p>`; });
+}
+
 // ---------- short N5 quizzes ----------
 const QUIZ = {vocab:{kr:4,or:3,me:3,pa:0,st:0,rd:0,lm:0,rs:0}, grammar:{kr:0,or:0,me:0,pa:7,st:3,rd:0,lm:0,rs:0}, reading:{kr:0,or:0,me:0,pa:0,st:0,rd:3,lm:0,rs:0}, listening:{kr:0,or:0,me:0,pa:0,st:0,rd:0,lm:5,rs:5}};
 let QZ = null;
-function startQuiz(g){ QZ = {g, qs: shuffle(buildMock(QUIZ[g])), i: 0, r: 0, picked: null}; renderQuiz(); }
+function startQuiz(g){ const c = /^c-/.test(g); (c ? loadCounters() : Promise.resolve()).then(() => { QZ = {g, qs: c ? buildCounterQuiz(g) : shuffle(buildMock(QUIZ[g])), i: 0, r: 0, picked: null}; renderQuiz(); }); }
 function renderQuiz(){
   const q = QZ.qs[QZ.i], n = QZ.qs.length;
   if (!q) {
     const pct = Math.round(100 * QZ.r / n);
     S.quiz = (S.quiz || []).concat({t: Date.now(), g: QZ.g, r: QZ.r, n}).slice(-200); save(["meta"]);
     const msg = pct >= 80 ? "Excellent. You're well past the level this section needs." : pct >= 50 ? "Good work. That's comfortably above the pass mark for this section." : pct >= 32 ? "That's around the minimum this section needs. Keep at it and it'll climb quickly." : "Every miss here shows you exactly what to practise next. The items behind these questions are in your daily reviews.";
-    $("#card").innerHTML = `<div class="done"><div class="stamp ${pct >= 32 ? "" : "miss"}" style="margin:0 auto 14px">${QZ.r}/${n}<small>${pct}%</small></div><h2>${pct >= 32 ? "よくできました！" : "がんばりましょう！"}</h2><p>${msg}</p><div class="row" style="justify-content:center"><button class="btn" id="qz-again">Another ${esc(QZ.g)} quiz</button><button class="btn ghostb" id="qz-back">Back to N5 test</button></div></div>`;
-    $("#qz-again").onclick = () => startQuiz(QZ.g); $("#qz-back").onclick = () => renderTestIntro();
-    $("#side").innerHTML = readinessHTML(); return;
+    $("#card").innerHTML = `<div class="done"><div class="stamp ${pct >= 32 ? "" : "miss"}" style="margin:0 auto 14px">${QZ.r}/${n}<small>${pct}%</small></div><h2>${pct >= 32 ? "よくできました！" : "がんばりましょう！"}</h2><p>${msg}</p><div class="row" style="justify-content:center"><button class="btn" id="qz-again">Another ${esc(CQUIZ[QZ.g] ? CQUIZ[QZ.g][0].toLowerCase() : QZ.g)} quiz</button><button class="btn ghostb" id="qz-back">Back to ${/^c-/.test(QZ.g) ? "counters" : "N5 test"}</button></div></div>`;
+    $("#qz-again").onclick = () => startQuiz(QZ.g); $("#qz-back").onclick = () => /^c-/.test(QZ.g) ? startMode("counters") : renderTestIntro();
+    if (!/^c-/.test(QZ.g)) $("#side").innerHTML = readinessHTML(); return;
   }
   const answered = QZ.picked !== null;
   $("#card").innerHTML = `<div class="meta"><span class="chip k">${esc(q.type)}</span><span class="left">${QZ.i + 1} of ${n}</span></div><div class="dots">${QZ.qs.map((_, i) => `<i class="${i < QZ.i ? "d" : i === QZ.i ? "on" : ""}"></i>`).join("")}</div>
   <div class="qp">${q.prompt}</div>
   <div class="opts">${q.opts.map((o, oi) => `<button class="opt ${answered && oi === q.ans ? "is" : ""} ${answered && oi === QZ.picked && oi !== q.ans ? "no" : ""}" data-o="${oi}" ${answered ? "disabled" : ""}><span>${q.ruby || /\[/.test(o) ? ruby(o) : esc(o)}</span></button>`).join("")}</div>
-  ${answered ? `<p class="${QZ.picked === q.ans ? "" : ""}" style="margin-top:14px;font-weight:700">${QZ.picked === q.ans ? "正解！ Correct." : "Not quite: the green one is right."}</p>${q.reveal ? `<p class="note">You heard: ${ruby(q.reveal)}</p>` : ""}<div class="row"><button class="btn" id="qz-next">${QZ.i + 1 < n ? "Next question" : "See my score"}</button></div>` : `<p class="note" style="margin-top:12px">No timer. Take as long as you need.</p>`}`;
+  ${answered ? `<p class="${QZ.picked === q.ans ? "" : ""}" style="margin-top:14px;font-weight:700">${QZ.picked === q.ans ? "正解！ Correct." : "Not quite: the green one is right."}</p>${q.why ? `<p class="note">${esc(q.why)}</p>` : ""}${q.reveal ? `<p class="note">You heard: ${ruby(q.reveal)}</p>` : ""}<div class="row"><button class="btn" id="qz-next">${QZ.i + 1 < n ? "Next question" : "See my score"}</button></div>` : `<p class="note" style="margin-top:12px">No timer. Take as long as you need.</p>`}`;
   $("#card").querySelectorAll("[data-q]").forEach(b => b.onclick = () => speak(b.dataset.q, !!b.dataset.slow));
   $("#card").querySelectorAll("[data-o]").forEach(b => b.onclick = () => { QZ.picked = +b.dataset.o; if (QZ.picked === q.ans) QZ.r++; renderQuiz(); });
   if (answered) $("#qz-next").onclick = () => { QZ.i++; QZ.picked = null; renderQuiz(); window.scrollTo({top:0}); };
@@ -927,7 +1039,7 @@ function renderQuiz(){
 
 // ---------- standalone extras, backup ----------
 const STANDALONE = !!window.APP_STANDALONE;
-const APP_VERSION = "18 Dec, full mock exam";
+const APP_VERSION = "18 Dec, counters";
 const RECORD = STANDALONE && !!(navigator.mediaDevices && window.MediaRecorder);
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
