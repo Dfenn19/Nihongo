@@ -955,20 +955,20 @@ function qDate(){
     return cq("日付 · which date is it?", `<span class="qbig">${esc(correct)}</span>`, `${mo}月${d}日`, [...opts].slice(1), {why: `${CT.dates[d - 1]} is the ${d}${d % 10 === 1 && d !== 11 ? "st" : d % 10 === 2 && d !== 12 ? "nd" : d % 10 === 3 && d !== 13 ? "rd" : "th"}. ${dateNote(d)}`, say: correct});
   }
   const dn = numKana(d) + "にち";
-  return cq("日付 · how do you read the date?", `<span class="qbig">${mo}月${d}日</span>`, correct, wrongs(correct, [CT.months[mo - 1] + " " + dn, mw + " " + CT.dates[d - 1], CT.months[mo - 1] + " " + CT.dates[(d % 31)]]), {why: dateNote(d) + (mo === 4 || mo === 7 || mo === 9 ? " Months: 4月 しがつ, 7月 しちがつ, 9月 くがつ." : ""), say: correct});
+  return cq("日付 · how do you read the date?", `<span class="qbig">${mo}月${d}日</span>`, correct, wrongs(correct, [CT.months[mo - 1] + " " + dn, mw + " " + CT.dates[d - 1], CT.months[mo - 1] + " " + CT.dates[(d % 31)]], 3, CT.dates.map(x => CT.months[mo - 1] + " " + x)), {why: dateNote(d) + (mo === 4 || mo === 7 || mo === 9 ? " Months: 4月 しがつ, 7月 しちがつ, 9月 くがつ." : ""), say: correct});
 }
 function dateNote(d){ return d <= 10 || d === 14 || d === 20 || d === 24 ? "Days 1 to 10, 14, 20 and 24 have their own readings (ついたち, ふつか … とおか, じゅうよっか, はつか, にじゅうよっか); the rest are number + にち." : "Most dates are just number + にち."; }
 function qTime(){
   const h = 1 + Math.floor(Math.random() * 12), m = pick([0, 1, 3, 4, 5, 6, 8, 10, 15, 20, 30, 34, 40, 45, 50, 56, 18], 1)[0];
   const correct = timeKana(h, m), hn = {4: "よんじ", 7: "ななじ", 9: "きゅうじ"}[h];
   const ex = [hn && hn + (m ? " " + minKana(m) : ""), m ? hourKana(h) + " " + (numKana(m) + "ふん") : hourKana(h % 12 + 1)];
-  return cq("時間 · what time is it?", `<span class="qbig">${h}:${String(m).padStart(2, "0")}</span>`, correct, wrongs(correct, ex), {why: "Hours: 4時 よじ, 7時 しちじ, 9時 くじ. Minutes: ぷん after 1, 3, 4, 6, 8, 10; ふん after 2, 5, 7, 9.", say: correct});
+  return cq("時間 · what time is it?", `<span class="qbig">${h}:${String(m).padStart(2, "0")}</span>`, correct, wrongs(correct, ex, 3, [1,2,3,4,5,6,7,8,9,10,11,12].map(x => timeKana(x, m))), {why: "Hours: 4時 よじ, 7時 しちじ, 9時 くじ. Minutes: ぷん after 1, 3, 4, 6, 8, 10; ふん after 2, 5, 7, 9.", say: correct});
 }
 function qPrice(){
   const n = pick([300, 380, 600, 640, 800, 860, 1300, 1600, 1800, 3000, 3400, 3800, 6300, 8000, 8600, 12000, 14, 104, 3600], 1)[0];
   const correct = yenKana(n);
   const ex = [correct.replace("さんびゃく", "さんひゃく").replace("ろっぴゃく", "ろくひゃく").replace("はっぴゃく", "はちひゃく").replace("さんぜん", "さんせん").replace("はっせん", "はちせん"), correct.replace(/よえん$/, "よんえん"), yenKana(n + (n >= 1000 ? 1000 : 100))];
-  return cq("値段 · how much?", `<span class="qbig">${n.toLocaleString("en-AU")}円</span>`, correct, wrongs(correct, ex), {why: "Sound changes: 300 さんびゃく, 600 ろっぴゃく, 800 はっぴゃく, 3,000 さんぜん, 8,000 はっせん; 4円 is よえん.", say: correct});
+  return cq("値段 · how much?", `<span class="qbig">${n.toLocaleString("en-AU")}円</span>`, correct, wrongs(correct, ex, 3, [n + 100, n * 2, n + 1000].map(yenKana)), {why: "Sound changes: 300 さんびゃく, 600 ろっぴゃく, 800 はっぴゃく, 3,000 さんぜん, 8,000 はっせん; 4円 is よえん.", say: correct});
 }
 function qListen(){
   const r = Math.random();
