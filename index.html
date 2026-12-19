@@ -297,7 +297,12 @@ function speakBrowser(text, slow, then, o){
   const ss = window.speechSynthesis, modes = voiceModes();
   const attempt = n => {
     const mode = modes[n];
-    if (!mode) { if (tts) { tts.speak(text, {language:"ja", rate: slow ? .7 : 1}).then(() => then && then()).catch(()=>{}); return; } toast("Your phone's Japanese voice wouldn't play. See Settings → Test audio → Still silent?"); return; }
+    if (!mode) {
+      if (tts) { tts.speak(text, {language:"ja", rate: slow ? .7 : 1}).then(() => then && then()).catch(()=>{}); return; }
+      phoneFailed = true;
+      if (o.clip && playClipAny(o.clip, slow, then)) { toast("Your phone's voice stopped working, so the app is using its own recordings. Restarting the phone usually brings the voice back."); return; }
+      toast("Your phone's Japanese voice wouldn't play. Restarting the phone usually fixes it; until then, Settings → Voice → App recordings."); return;
+    }
     const u = new SpeechSynthesisUtterance(text);
     const v = mode.voice && jaVoices.find(x => (x.voiceURI || x.name) === mode.voice);
     if (v) u.voice = v;
@@ -328,10 +333,20 @@ function playClip(text, slow, then){
   a.play().catch(() => { curClip = null; if (!navigator.onLine) toast("This recording isn't saved for offline use yet. Settings → Download all audio."); else speakPhone(text, slow, then); });
   return true;
 }
+let phoneFailed = false; // set when the phone voice fails; recordings are used for the rest of the visit
+function playClipAny(text, slow, then){
+  if (!CLIPS || !CLIPS.has(fnv(text))) return false;
+  try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch(e){}
+  if (curClip) { curClip.pause(); curClip = null; }
+  const a = new Audio("audio/" + fnv(text) + ".mp3"); a.preservesPitch = true; a.playbackRate = slow ? .75 : 1;
+  a.onended = () => { if (curClip === a) curClip = null; if (then) then(); };
+  curClip = a; a.play().catch(() => { curClip = null; }); return true;
+}
 function speak(s, slow, then, o){
   const text = speakText(s); slow = slow ?? S.set.slow;
   if (!(o && o.who) && playClip(text, slow, then)) return;
-  speakPhone(voiceText(s), slow, then, o);
+  if (phoneFailed && playClipAny(text, slow, then)) return;
+  speakPhone(voiceText(s), slow, then, Object.assign({clip: text}, o));
 }
 function speakPhone(text, slow, then, o){
   if (!jaVoice) pickVoice();
@@ -1039,7 +1054,7 @@ function renderQuiz(){
 
 // ---------- standalone extras, backup ----------
 const STANDALONE = !!window.APP_STANDALONE;
-const APP_VERSION = "18 Dec, counters";
+const APP_VERSION = "19 Dec, voice fallback";
 const RECORD = STANDALONE && !!(navigator.mediaDevices && window.MediaRecorder);
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
