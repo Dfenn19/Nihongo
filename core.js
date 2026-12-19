@@ -10,7 +10,11 @@
     BLK.lastIndex = 0;
     while ((m = BLK.exec(s))) {
       if (m.index > last) out.push({ t: s.slice(last, m.index) });
-      out.push({ t: m[1], r: m[2] });
+      let r = m[2];
+      // Guard against furigana that repeats an お/ご prefix already written before the kanji (ご飯[ごはん] → はん).
+      const prev = out.length ? out[out.length - 1] : null;
+      if (prev && !prev.r && /[おご]$/.test(prev.t) && r.length > 1 && r[0] === prev.t.slice(-1)) r = r.slice(1);
+      out.push({ t: m[1], r });
       last = m.index + m[0].length;
     }
     if (last < s.length) out.push({ t: s.slice(last) });
