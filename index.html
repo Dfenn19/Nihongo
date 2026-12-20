@@ -722,6 +722,7 @@ function renderMock(marked){
     const left = MOCK.filter(q => q.pick === undefined).length;
     if (left && $("#mark").dataset.sure !== "1") { $("#unans").textContent = `${left} unanswered. Press again to mark anyway.`; $("#mark").dataset.sure = "1"; return; }
     renderMock(true);
+    logActivity("q", MOCK.filter(x => x.pick === x.ans).length, MOCK.length);
     const sc = s => { const q = MOCK.filter(x => x.sec === s); return q.filter(x => x.pick === x.ans).length / (q.length || 1); };
     S.mock.push({t: Date.now(), lk: Math.round(120 * sc("lk")), li: Math.round(60 * sc("li"))}); S.mock = S.mock.slice(-30); save(["meta"]);
     $("#side").innerHTML = readinessHTML(); window.scrollTo({top:0, behavior:"smooth"});
@@ -741,7 +742,15 @@ function logReview(kind, ok){
   const old = Object.keys(S.log).map(Number).filter(x => x < d - 400); old.forEach(x => delete S.log[x]);
 }
 function knownNow(){ return {g: known("g", Object.keys(S.srs.g)), k: known("k", Object.keys(S.srs.k)), w: known("w", Object.keys(S.srs.w)), v: known("v", Object.keys(S.srs.v))}; }
-const dayTotal = e => e ? ALLK.reduce((s, k) => s + (e[k] ? e[k][1] : 0), 0) : 0;
+// Everything that counts as practice: reviews and lesson answers (by area), N5 quizzes and tests (q), counters quizzes (c).
+const LOGK = [...ALLK, "q", "c"];
+const LOGNAME = {...KINDS, q: "N5 quizzes and tests", c: "Counters"};
+const dayTotal = e => { if (!e) return 0; const n = LOGK.reduce((s, k) => s + (e[k] ? e[k][1] : 0), 0); return n || (e.xp ? 1 : 0); };
+function logActivity(area, right, total){
+  const d = rollDay(); S.log = S.log || {};
+  const e = S.log[d] = S.log[d] || {};
+  const a = e[area] = e[area] || [0, 0]; a[0] += right; a[1] += total;
+}
 function labelFor(k){
   const p = k.split(":");
   if (p[0] === "g") { const g = GI[p[1]]; return g ? `${g.t} · lesson ${g.l}` : k; }
@@ -763,14 +772,14 @@ function renderProgress(){
   let st = 0, d = dayTotal(L[t]) ? t : t - 1; while (dayTotal(L[d])) { st++; d--; }
   const last30 = Array.from({length:30}, (_, i) => dayTotal(L[t - i])).filter(Boolean).length;
   const wk = Array.from({length:7}, (_, i) => L[t - i]).filter(Boolean);
-  const wkTot = wk.reduce((s, e) => s + dayTotal(e), 0), wkOk = wk.reduce((s, e) => s + ALLK.reduce((a, k) => a + (e[k] ? e[k][0] : 0), 0), 0);
+  const wkTot = wk.reduce((s, e) => s + dayTotal(e), 0), wkOk = wk.reduce((s, e) => s + LOGK.reduce((a, k) => a + (e[k] ? e[k][0] : 0), 0), 0);
   // calendar: 18 weeks, Monday first
   const wd = (t + 3) % 7, start = t - wd - 7 * 17;
   const lvl = n => n === 0 ? 0 : n < 10 ? 1 : n < 30 ? 2 : n < 60 ? 3 : 4;
-  const cells = []; for (let x = start; x <= t; x++) { const n = dayTotal(L[x]); const dt = new Date(x * 864e5); cells.push(`<i class="c${lvl(n)}" title="${dt.toLocaleDateString(undefined, {timeZone:"UTC", weekday:"short", day:"numeric", month:"short"})}: ${n} review${n === 1 ? "" : "s"}"></i>`); }
+  const cells = []; for (let x = start; x <= t; x++) { const n = dayTotal(L[x]); const dt = new Date(x * 864e5); cells.push(`<i class="c${lvl(n)}" title="${dt.toLocaleDateString(undefined, {timeZone:"UTC", weekday:"short", day:"numeric", month:"short"})}: ${n} answer${n === 1 ? "" : "s"}"></i>`); }
   // accuracy by area, last 8 weeks
   const wkOf = x => Math.floor((x + 3) / 7), tw = wkOf(t);
-  const acc = ALLK.map(kind => {
+  const acc = LOGK.map(kind => {
     const w = Array.from({length:8}, () => [0, 0]);
     for (let x = t - 62; x <= t; x++) { const e = L[x]; if (!e || !e[kind]) continue; const i = 7 - (tw - wkOf(x)); if (i >= 0) { w[i][0] += e[kind][0]; w[i][1] += e[kind][1]; } }
     const lastI = w.map((v, i) => v[1] ? i : -1).filter(i => i >= 0).pop();
@@ -783,13 +792,13 @@ function renderProgress(){
   const dayName = i => i === 0 ? "Today" : i === 1 ? "Tomorrow" : new Date((t + i) * 864e5).toLocaleDateString(undefined, {timeZone:"UTC", weekday:"short"});
   // known growth
   const kn = knownNow(), before = (L[t - 7] && L[t - 7].kn) || Object.entries(L).filter(([x]) => +x <= t - 7).sort((a, b) => b[0] - a[0]).map(x => x[1].kn).find(Boolean) || {g:0, k:0, w:0, v:0};
-  const tiles = [[st, st === 1 ? "day streak" : "day streak"], [last30, "days practised in the last 30"], [wkTot, "reviews this week"], [wkTot ? Math.round(100 * wkOk / wkTot) + "%" : "–", "right this week"]];
+  const tiles = [[st, st === 1 ? "day streak" : "day streak"], [last30, "days practised in the last 30"], [wkTot, "answers this week"], [wkTot ? Math.round(100 * wkOk / wkTot) + "%" : "–", "right this week"]];
   $("#card").innerHTML = `<div class="meta"><span class="chip k">Your progress</span></div>
   <div class="tiles">${tiles.map(([n, l]) => `<div class="tile"><b>${n}</b><span>${l}</span></div>`).join("")}</div>
-  <h2 class="sech">Practice calendar</h2><div class="cal" role="img" aria-label="Reviews per day over the last 18 weeks">${cells.join("")}</div>
-  <p class="legend note">Fewer <i class="c0"></i><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i> more reviews</p>
+  <h2 class="sech">Practice calendar</h2><div class="cal" role="img" aria-label="Answers per day over the last 18 weeks">${cells.join("")}</div>
+  <p class="legend note">Fewer <i class="c0"></i><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i> more answers</p><p class="note">Counts everything: reviews, lessons, quizzes, tests and the mock exam.</p>
   <h2 class="sech">Accuracy by area</h2><p class="note">Share of answers you got right, week by week (oldest left, this week right).</p>
-  <div class="acc">${acc.map(a => `<div class="accr"><span class="al">${esc(KINDS[a.kind])}</span><div class="spark">${a.w.map(([r, n], i) => `<i title="${n ? Math.round(100 * r / n) + "% of " + n : "no reviews"}" style="height:${n ? Math.max(6, Math.round(100 * r / n)) : 0}%"></i>`).join("")}</div><b>${a.last === null ? "–" : a.last + "%"}</b></div>`).join("")}</div>
+  <div class="acc">${acc.map(a => `<div class="accr"><span class="al">${esc(LOGNAME[a.kind])}</span><div class="spark">${a.w.map(([r, n], i) => `<i title="${n ? Math.round(100 * r / n) + "% of " + n : "no reviews"}" style="height:${n ? Math.max(6, Math.round(100 * r / n)) : 0}%"></i>`).join("")}</div><b>${a.last === null ? "–" : a.last + "%"}</b></div>`).join("")}</div>
   <h2 class="sech">Reviews due</h2><div class="due">${due.map((n, i) => `<div class="duer"><span>${dayName(i)}</span><div class="bt"><i style="width:${Math.round(100 * n / dmax)}%"></i></div><b>${n}</b></div>`).join("")}</div>
   <p class="note">Today includes anything overdue. New items aren't counted here.</p>`;
   const ws = weakSpots(10);
@@ -904,6 +913,7 @@ function endPaper(){
 function markExam(){
   const all = EX.papers.flatMap(p => p.qs), sc = s => { const q = all.filter(x => x.sec === s); return q.filter(x => x.pick === x.ans).length / (q.length || 1); };
   const lk = Math.round(120 * sc("lk")), li = Math.round(60 * sc("li")), pass = lk >= 38 && li >= 19 && lk + li >= 80;
+  logActivity("q", all.filter(x => x.pick === x.ans).length, all.length);
   S.mock.push({t: Date.now(), lk, li, ex: 1}); S.mock = S.mock.slice(-30); save(["meta"]);
   const types = {}; all.forEach(q => { const t = types[q.type] = types[q.type] || [0, 0]; t[1]++; if (q.pick === q.ans) t[0]++; });
   let n = 0;
@@ -1047,14 +1057,14 @@ function renderQuiz(){
   <div class="opts">${q.opts.map((o, oi) => `<button class="opt ${answered && oi === q.ans ? "is" : ""} ${answered && oi === QZ.picked && oi !== q.ans ? "no" : ""}" data-o="${oi}" ${answered ? "disabled" : ""}><span>${q.ruby || /\[/.test(o) ? ruby(o) : esc(o)}</span></button>`).join("")}</div>
   ${answered ? `<p class="${QZ.picked === q.ans ? "" : ""}" style="margin-top:14px;font-weight:700">${QZ.picked === q.ans ? "正解！ Correct." : "Not quite: the green one is right."}</p>${q.why ? `<p class="note">${esc(q.why)}</p>` : ""}${q.reveal ? `<p class="note">You heard: ${ruby(q.reveal)}</p>` : ""}<div class="row"><button class="btn" id="qz-next">${QZ.i + 1 < n ? "Next question" : "See my score"}</button></div>` : `<p class="note" style="margin-top:12px">No timer. Take as long as you need.</p>`}`;
   $("#card").querySelectorAll("[data-q]").forEach(b => b.onclick = () => speak(b.dataset.q, !!b.dataset.slow));
-  $("#card").querySelectorAll("[data-o]").forEach(b => b.onclick = () => { QZ.picked = +b.dataset.o; if (QZ.picked === q.ans) QZ.r++; renderQuiz(); });
+  $("#card").querySelectorAll("[data-o]").forEach(b => b.onclick = () => { QZ.picked = +b.dataset.o; if (QZ.picked === q.ans) QZ.r++; logActivity(/^c-/.test(QZ.g) ? "c" : "q", QZ.picked === q.ans ? 1 : 0, 1); save(["meta"]); renderQuiz(); });
   if (answered) $("#qz-next").onclick = () => { QZ.i++; QZ.picked = null; renderQuiz(); window.scrollTo({top:0}); };
   else if (q.sec === "li" && S.set.autoplay) { const b = $("#card [data-q]"); if (b) speak(b.dataset.q); }
 }
 
 // ---------- standalone extras, backup ----------
 const STANDALONE = !!window.APP_STANDALONE;
-const APP_VERSION = "20 Dec, ご飯 reading fix";
+const APP_VERSION = "20 Dec, progress counts everything";
 const RECORD = STANDALONE && !!(navigator.mediaDevices && window.MediaRecorder);
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
