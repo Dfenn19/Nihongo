@@ -18,13 +18,13 @@
 .lx-pills{display:flex;gap:8px;flex-wrap:wrap}
 .lx-pill{border-radius:999px;padding:6px 12px;background:var(--panel,var(--ai-soft));font-weight:700;font-variant-numeric:tabular-nums}
 .lx-cont{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15em),1fr));gap:10px;margin:16px 0 6px}
-.lx-cbtn{text-align:left;border:2px solid var(--shu);background:var(--shu-soft);border-radius:16px;padding:14px 16px;min-height:84px}
+.lx-cbtn{text-align:left;border:2px solid var(--ai);background:var(--ai-soft);border-radius:16px;padding:14px 16px;min-height:84px}
 .lx-cbtn b{display:block;font-size:20px}.lx-cbtn span{color:var(--mute);font-size:14px}
 .lx-sec{font-size:15px;color:var(--mute);margin:20px 0 8px;font-weight:700}
 .lx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(4.6em,1fr));gap:8px}
 .lx-tile{position:relative;border:1.5px solid var(--line);background:var(--bg);border-radius:14px;padding:8px 4px 6px;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .lx-tile b{font-size:20px;line-height:1}
-.lx-tile .s{font-size:12px;letter-spacing:1px;color:var(--line)}
+.lx-tile .s{font-size:12px;letter-spacing:1px;color:color-mix(in srgb,var(--mute) 60%,transparent)}
 .lx-tile .s i{font-style:normal;color:#e0a100}
 .lx-tile.later{opacity:.55}
 .lx-tile.now{border-color:var(--shu);border-width:2px}
@@ -70,7 +70,7 @@
 .lx-tok.used{visibility:hidden}
 .lx-tok.bad{border-color:var(--shu);background:var(--shu-soft)}
 .lx-tok.good{border-color:var(--ok)}
-.lx-go{width:100%;min-height:54px;border-radius:14px;border:0;background:var(--ok);color:#fff;font-weight:800;font-size:18px;margin-top:6px}
+.lx-go{width:100%;min-height:54px;border-radius:14px;border:0;background:var(--ok);color:light-dark(#fff,#062014);font-weight:800;font-size:18px;margin-top:6px}
 .lx-go[disabled]{background:var(--line);color:var(--mute);cursor:default}
 .lx-go.next{background:var(--ink);color:var(--bg)}
 .lx-fb{border-radius:16px;padding:14px 16px;margin:14px 0 4px;animation:lxup .25s ease-out}
@@ -92,7 +92,7 @@
 .lx-ex li{border:1px solid var(--line);border-radius:12px;padding:8px 12px}
 .lx-ex .jp{font-size:20px;line-height:1.9}.lx-ex .e{color:var(--mute);font-size:15px}
 .lx-end{text-align:center}
-.lx-stars{font-size:46px;letter-spacing:6px;margin:6px 0;color:var(--line)}
+.lx-stars{font-size:46px;letter-spacing:6px;margin:6px 0;color:color-mix(in srgb,var(--mute) 55%,transparent)}
 .lx-stars i{font-style:normal;color:#e0a100;display:inline-block;animation:lxpop .5s backwards}
 .lx-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
 .lx-tiles div{border:1px solid var(--line);border-radius:14px;padding:10px 6px}
@@ -130,7 +130,7 @@
 .lx-link{border:0;background:none;color:var(--ai);font-weight:700;padding:4px 0;min-height:36px}
 .lx-sh .sent{font-size:clamp(24px,5vw,30px);line-height:1.9;margin:6px 0}
 .lx-sh .sent.hide{filter:blur(9px);user-select:none}
-.lx-mic{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:64px;border-radius:16px;border:0;background:var(--shu);color:#fff;font-size:19px;font-weight:800;margin:10px 0 4px}
+.lx-mic{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:64px;border-radius:16px;border:0;background:var(--shu);color:light-dark(#fff,#1d0805);font-size:19px;font-weight:800;margin:10px 0 4px}
 .lx-mic.on{animation:lxpulse 1.2s infinite}
 @keyframes lxpulse{50%{box-shadow:0 0 0 10px color-mix(in srgb,var(--shu) 25%,transparent)}}
 .lx-heard{color:var(--mute);min-height:1.5em;margin:4px 0}
@@ -153,19 +153,19 @@
   const blankHTML = (q, inner, cls) => ruby(q).replace("＿＿", `<span class="lx-blank ${cls || ""}">${inner || "&nbsp;"}</span>`);
   function starsTxt(n) { return "★".repeat(n) + "☆".repeat(3 - n); }
   function stars(n) { return Array.from({ length: 3 }, (_, i) => i < n ? `<i style="animation-delay:${i * .15}s">★</i>` : "★").join(""); }
-  function streak() {
-    const L = A.S.log || {}, t = A.rollDay();
-    const any = e => e && (KINDS.some(k => e[k] && e[k][1]) || e.xp);
-    let n = 0, d = any(L[t]) ? t : t - 1;
-    while (any(L[d])) { n++; d--; }
-    return n;
-  }
+  const streak = () => A.streak();
   let N4 = { kanji: [], words: [] }, DLG = [];
   const getJSON = (f, dflt) => fetch(f).then(r => r.ok ? r.json() : dflt).catch(() => dflt);
   function loadData() {
     if (LD) return Promise.resolve(LD);
-    return Promise.all([getJSON("lessons.json", { items: [] }), getJSON("n4.json", null), getJSON("listening.json", null)])
-      .then(([l, n4, li]) => { if (n4) N4 = n4; if (li) DLG = li.items || []; return (LD = l); });
+    return Promise.all([getJSON("lessons.json", { items: [] }), getJSON("n4.json", null), getJSON("listening.json", null), getJSON("exam5.json", null)])
+      .then(([l, n4, li, ex]) => {
+        if (n4) N4 = n4;
+        DLG = (li && li.items) || [];
+        // The mock exam's conversations double as listening practice (answers in Japanese, the real test's format).
+        if (ex && ex.dlg) DLG = DLG.concat(ex.dlg.map(d => ({ lv: "N5", t: d.k === "task" ? "Task" : "Key point", qj: d.qj, q: d.q, lines: d.lines, o: d.o, a: 0, why: d.why, x: [], jp: 1 })));
+        return (LD = l);
+      });
   }
 
   // Short chime for right, low buzz for wrong.
@@ -223,20 +223,45 @@
     ["まえに","あとで","あとで is \"after\"; まえに is \"before\"."],["あとで","まえに","まえに is \"before\"; あとで is \"after\"."],
     ["くれました","あげました","あげました is giving away from you; くれました is someone giving to you."],["あげました","くれました","くれました is someone giving to you; あげました is giving to someone else."],
     ["もらいました","あげました","あげました is giving; もらいました is receiving."],
-    ["そうです","ようです","ようです is \"it seems (from what I notice)\"; そうです here has its own meaning (it looks like / I heard)."],
+    [/([るうくすつぬぶむぐただい])そうです/, "$1ようです", "ようです is \"it seems (from what I notice)\"; 〜そうです after a plain form means \"I heard that…\"."],
     ["と 思[おも]います","と 言[い]いました","言いました is \"said\"; 思います is \"think\"."],
-    ["だけ","しか","しか needs a negative verb after it; だけ is \"only\" with a positive verb."]];
-  function jpVariants(jp) {
+    [/(^|[^た])だけ/, "$1しか", "しか needs a negative verb after it; だけ is \"only\" with a positive verb."]];
+  // い-adjectives (and 〜たい) don't take でした / じゃありません: their tenses live in the adjective itself.
+  const NA_I = /(きれい|嫌\[きら\]い|きらい|有名\[ゆうめい\]|ゆうめい|ていねい|しつれい|とけい|せんせい)$/;
+  function adjSwaps(before, end) {
+    const b = before.replace(/\s+$/, "");
+    if (end !== "です") return null;
+    if (/(^|[\sがはもの\]])いい$/.test(b)) return [[b.replace(/いい$/, "よかった") + "です", "「〜よかったです」 is past (\"was good\"); いい's past is よかった."], [b.replace(/いい$/, "よくない") + "です", "「〜よくないです」 is negative (\"isn't good\")."]];
+    if (/くなかった$/.test(b)) return [[b.replace(/くなかった$/, "くない") + "です", "「〜くないです」 is present negative (\"isn't\"); the English needs the past, 〜くなかったです."], [b.replace(/くなかった$/, "かった") + "です", "「〜かったです」 is past positive (\"was\"); the English needs \"wasn't\"."]];
+    if (/かった$/.test(b)) return [[b.replace(/かった$/, "い") + "です", "「〜いです」 is present (\"is\"); the English needs the past, 〜かったです."], [b.replace(/かった$/, "くなかった") + "です", "「〜くなかったです」 is past negative (\"wasn't\")."]];
+    if (/くない$/.test(b)) return [[b.replace(/くない$/, "くなかった") + "です", "「〜くなかったです」 is past (\"wasn't\"); the English needs the present, 〜くないです."], [b.replace(/くない$/, "い") + "です", "「〜いです」 is positive; the English needs the negative 〜くないです."]];
+    if (/い$/.test(b) && !NA_I.test(b)) return [[b.replace(/い$/, "かった") + "です", "「〜かったです」 is past (\"was\"); the English needs the present, 〜いです."], [b.replace(/い$/, "くない") + "です", "「〜くないです」 is negative (\"isn't\")."]];
+    return null;
+  }
+  // Swaps that make a second correct sentence for these English meanings, so they must not be offered as wrong.
+  const OKALSO = [/電車\[でんしゃ\]に/, /途中\[とちゅう\]で/, /持\[も\]つ\s?ように/];
+  function jpVariants(jp, en) {
     const out = [], add = (s, why, cat) => { if (s && s !== jp && !out.some(o => o.s === s)) out.push({ s, why, cat }); };
     const m = jp.match(new RegExp("(" + ENDS.join("|") + ")((?:ね|よ|よね)?[。？！]?)$"));
-    if (m) (ENDSW[m[1]] || []).forEach(w => add(jp.slice(0, m.index) + w + m[2], `「〜${w}」is ${ENDL[w]}, but the English needs「〜${m[1]}」, ${ENDL[m[1]]}.`, "end"));
-    GSW.forEach(([a, b, why]) => { if (jp.includes(a)) add(jp.replace(a, b), why, "gram"); });
+    const shallWe = /^\s*shall we\b/i.test(en || "");
+    if (m) {
+      const adj = adjSwaps(jp.slice(0, m.index), m[1]);
+      if (adj) adj.forEach(([s2, why]) => add(s2 + m[2], why, "end"));
+      else if (!(m[1] === "です" && /(たい|ない|かった)\s*$/.test(jp.slice(0, m.index))))
+        (ENDSW[m[1]] || []).forEach(w => { if (shallWe && /ましょう|ませんか/.test(w + m[1])) return; if (w === "ます" && /(いけ|なら|なり)$/.test(jp.slice(0, m.index))) return; add(jp.slice(0, m.index) + w + m[2], `「〜${w}」is ${ENDL[w]}, but the English needs「〜${m[1]}」, ${ENDL[m[1]]}.`, "end"); });
+    }
+    GSW.forEach(([a, b, why]) => {
+      if (typeof a === "string") { if (jp.includes(a)) add(jp.replace(a, b), why, "gram"); }
+      else if (a.test(jp)) add(jp.replace(a, b), why, "gram");
+    });
     const toks = jp.split(" ");
     toks.forEach((t, i) => {
       if (i === toks.length - 1) return;
       for (const [a, b, why] of PSW) if (t.endsWith(a) && t.length > a.length) {
         const prev = t[t.length - a.length - 1];
-        if (prev === "]" || /[ァ-ヶー0-9]/.test(prev)) { const tt = toks.slice(); tt[i] = t.slice(0, -a.length) + b; add(tt.join(" "), why, "part"); }
+        // "1か月に 2回" and "1週間に 3回" are just as right with で, so leave frequency phrases alone.
+        if (/(か月|週間|日|年)\]?$/.test(t.slice(0, -a.length).replace(/\[[^\]]*\]$/, "")) && /回/.test(jp)) break;
+        if (prev === "]" || /[ァ-ヶー0-9]/.test(prev)) { const tt = toks.slice(); tt[i] = t.slice(0, -a.length) + b; const v = tt.join(" "); if (!OKALSO.some(r => r.test(v) && !r.test(jp))) add(v, why, "part"); }
         break;
       }
     });
@@ -247,7 +272,7 @@
     return pickd.slice(0, 3);
   }
   function qJP(p, e, listen) {
-    const v = jpVariants(e[0]);
+    const v = jpVariants(e[0], e[1]);
     if (v.length < 2) return null;
     const opts = A.shuffle([{ e, p }, ...v.map(x => ({ e: [x.s, null], p, why: x.why }))]);
     return { t: listen ? "listen" : "meaning", jp: true, p, e, opts, ans: opts.findIndex(o => o.e === e) };
@@ -302,7 +327,7 @@
   }
 
   function home() {
-    R = null;
+    R = null; A.focus(false);
     const S = A.S, done = store(), now = classLesson();
     const tile = l => {
       const d = done[l] || {}, s = d.s || 0;
@@ -316,10 +341,11 @@
       return `<button class="lx-cbtn" data-l="${l}"><b>Lesson ${l} ${d.s ? starsTxt(d.s) : ""}</b><span>${esc(what)}</span></button>`;
     }).join("");
     const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i).map(tile).join("");
-    $("#card").innerHTML = `<div class="lx-hero"><div><h2>Lessons</h2><p>Learn each Minna no Nihongo lesson, then do its homework. Every answer gets explained.</p></div>
-      <div class="lx-pills"><span class="lx-pill">${S.xp || 0} XP</span><span class="lx-pill">${streak()} day streak</span></div></div>
+    const fk = []; for (let a = 1; a + 4 <= now; a += 5) fk.push(a);
+    $("#card").innerHTML = `<button class="back" data-go="learn">← Learn</button><div class="lx-hero"><div><h2>Lessons</h2><p>Learn each Minna no Nihongo lesson, then do its homework. Every answer gets explained.</p></div></div>
       ${goalHTML()}
       <p class="lx-sec" style="margin-top:14px">Your class</p><div class="lx-cont" style="margin-top:0">${cont}${refBtnHTML()}</div>
+      ${fk.length ? `<p class="lx-sec">Review checkpoints 復習</p><div class="lx-seg-btns">${fk.slice(-6).map(a => `<button data-fk="${a}">L${a}–${a + 4}</button>`).join("")}</div><p class="lx-note" style="margin-top:6px">Like Minna's 復習 pages: 12 questions mixing five lessons, so older grammar doesn't fade.</p>` : ""}
       <p class="lx-sec">N4 track</p><div class="lx-cont" style="margin-top:0">${trackHTML()}</div>
       <p class="lx-sec">N5 · lessons 1 to 25</p><div class="lx-grid">${range(1, 25)}</div>
       <p class="lx-sec">N4 · lessons 26 to 50</p><div class="lx-grid">${range(26, 50)}</div>
@@ -328,10 +354,11 @@
     const gb = $("#lx-goal-edit"); if (gb) gb.onclick = goalForm;
     const rb = $("#lx-ref"); if (rb) rb.onclick = startRefresher;
     $("#card").querySelectorAll("[data-tr]").forEach(b => b.onclick = () => TRACK[b.dataset.tr]());
+    $("#card").querySelectorAll("[data-fk]").forEach(b => b.onclick = () => { const a = +b.dataset.fk; start(null, "fukushu", A.shuffle(mixGrammar(a, a + 4, 12))); });
   }
 
   function lesson(l) {
-    R = null;
+    R = null; A.focus(false);
     const d = store()[l] || {}, ps = pts(l), hwN = hwSeq(l).length, lrN = learnSeq(l).filter(q => q.t !== "intro").length;
     $("#card").innerHTML = `<button class="lx-back" id="lx-home">← All lessons</button>
       <h2 style="font-size:28px;margin:4px 0 0">第${l}課 · Lesson ${l}</h2>
@@ -351,7 +378,7 @@
     qs = qs || (kind === "learn" ? learnSeq(l) : hwSeq(l));
     if (!qs.length) { A.toast("No questions for this lesson yet."); return; }
     R = { l, kind, qs, i: 0, scored: 0, right: 0, cats: {}, combo: 0, best: 0, xp: 0, miss: [], missedPts: new Set(), total: qs.filter(q => q.t !== "intro").length };
-    render();
+    A.focus(true); render();
   }
 
   function header() {
@@ -383,9 +410,12 @@
     if (q.t === "dlg" && q.pick === undefined && A.S.set.autoplay) setTimeout(() => playDlg(q.d), 300);
   }
 
+  const ownPage = () => A.route === "lessons";
   function quit() {
     if (R && R.i > 0 && R.xp) { saveXP(R.xp); R.xp = 0; A.save(["meta"]); }
-    if (R.l) lesson(R.l); else home();
+    const l = R && R.l; R = null;
+    if (!ownPage()) { A.focus(false); return A.back(); }
+    if (l) lesson(l); else home();
   }
 
   // ---- intro card ----
@@ -525,7 +555,7 @@
       R.scored++; A.logReview(q.log || "g", ok);
       const c = q.cat || "Grammar"; R.cats[c] = R.cats[c] || [0, 0]; R.cats[c][1]++; if (ok) R.cats[c][0]++;
       if (q.n4) n4Mark(q.n4, ok);
-      if (q.t === "dlg") { const m = A.S.n4 = A.S.n4 || {}; m.dl = m.dl || {}; m.dl[q.di] = ok ? 1 : 0; }
+      if (q.t === "dlg") { const m = A.S.n4 = A.S.n4 || {}; m.dl = m.dl || {}; m.dl[q.di] = ok ? 1 : 0; const S = A.S, d = A.rollDay(); S.log = S.log || {}; const e = S.log[d] = S.log[d] || {}; e.dl = (e.dl || 0) + 1; }
     }
     if (ok) {
       R.combo++; R.best = Math.max(R.best, R.combo);
@@ -563,6 +593,7 @@
 
   // ---- end of lesson ----
   function finish() {
+    A.focus(false);
     const S = A.S, l = R.l, d = l ? (store()[l] = store()[l] || {}) : {};
     const pct = R.scored ? Math.round(100 * R.right / R.scored) : 100;
     const earned = R.kind === "learn" ? (pct >= 90 ? 2 : 1) : pct >= 90 ? 3 : pct >= 70 ? 2 : 1;
@@ -582,13 +613,13 @@
     const missHTML = R.miss.length ? `<p class="lx-sec" style="text-align:left">Worth another look</p><ul class="lx-miss">${R.miss.map(q => {
       if (q.t === "choice") return `<li><div class="jp" lang="ja">${ruby(sayable(fill(q.it)))}</div><div class="why">${esc(q.it.ok)}</div></li>`;
       if (q.t === "pick") return `<li><div class="jp" lang="ja">${q.recap}</div><div class="why">${esc(q.recapEn)}</div></li>`;
-      if (q.t === "dlg") return `<li><div class="jp">${esc(q.d.t)}: ${esc(q.d.o[q.d.a])}</div><div class="why">${esc(q.d.why)}</div></li>`;
+      if (q.t === "dlg") return `<li><div class="jp">${esc(q.d.t)}: ${q.d.jp ? ruby(q.d.o[q.d.a]) : esc(q.d.o[q.d.a])}</div><div class="why">${esc(q.d.why)}</div></li>`;
       return `<li><div class="jp" lang="ja">${ruby(q.e[0])}</div><div class="why">${esc(q.e[1])} · ${esc(JP.plain(q.p.t))}</div></li>`;
     }).join("")}</ul>` : "";
     const nextL = Math.min(50, (l || 0) + 1);
     $("#card").innerHTML = `<div class="lx-end">
       ${shownStars ? `<div class="lx-stars" aria-label="${shownStars} stars">${stars(shownStars)}</div>` : `<div class="lx-stars" style="color:var(--ok)">✓</div>`}
-      <h2 style="margin:4px 0">${R.kind === "learn" ? `Lesson ${l} learnt` : R.kind === "refresh" ? "Refresher done" : R.kind === "n4w" ? "N4 words done" : R.kind === "n4k" ? "N4 kanji done" : R.kind === "dlg" ? "Listening done" : R.kind === "mock4" ? "N4 practice test done" : R.kind === "redo" ? "Mistakes redone" : `Lesson ${l} homework done`}</h2><p>${msg}</p>
+      <h2 style="margin:4px 0">${R.kind === "learn" ? `Lesson ${l} learnt` : R.kind === "refresh" ? "Refresher done" : R.kind === "n4w" ? "N4 words done" : R.kind === "n4k" ? "N4 kanji done" : R.kind === "dlg" ? "Listening done" : R.kind === "mock4" ? "N4 practice test done" : R.kind === "redo" ? "Mistakes redone" : R.kind === "fukushu" ? "Review checkpoint done" : `Lesson ${l} homework done`}</h2><p>${msg}</p>
       <div class="lx-tiles"><div><b>${pct}%</b><span>right first time</span></div><div><b>+${R.xp}</b><span>XP</span></div><div><b>${R.best}</b><span>best streak</span></div></div>
       ${R.kind === "mock4" ? `<div class="lx-tiles">${Object.entries(R.cats).map(([c, v]) => `<div><b>${Math.round(100 * v[0] / v[1])}%</b><span>${esc(c)} (${v[0]}/${v[1]})</span></div>`).join("")}</div><p class="lx-note">The real N4 asks you to pass each section as well as the total, so the weakest section is the one to work on.</p>` : ""}
       ${missHTML}
@@ -597,7 +628,7 @@
         ${R.kind === "learn" ? `<button class="pri" data-x="hw">Do the homework</button>` : R.miss.length ? `<button class="pri" data-x="redo">Redo the ${R.miss.length} I missed</button>` : l ? `<button class="pri" data-x="next">Lesson ${nextL}</button>` : ""}
         ${R.kind === "hw" ? `<button data-x="again">New homework set</button>` : ""}
         ${TRACK[R.kind] ? `<button data-x="track">Another round</button>` : ""}
-        <button data-x="home">All lessons</button></div></div>`;
+        <button data-x="home">${ownPage() ? "All lessons" : "Done"}</button></div></div>`;
     const miss = R.miss, kindNow = R.kind;
     $("#card").querySelectorAll("[data-x]").forEach(b => b.onclick = () => {
       const x = b.dataset.x;
@@ -605,6 +636,7 @@
       else if (x === "hw" || x === "again") start(l, "hw");
       else if (x === "redo") start(l, "redo", miss.map(q => Object.assign(copyQ(q), { retry: 0 })));
       else if (x === "next") lesson(nextL);
+      else if (!ownPage()) A.back();
       else home();
       window.scrollTo({ top: 0 });
     });
@@ -656,6 +688,7 @@
     R = null;
     const g = A.S.goal || { lv: "N5", daily: 30, date: "" };
     let lv = g.lv, daily = g.daily;
+    A.focus(false);
     $("#card").innerHTML = `<button class="lx-back" id="lx-home">← Lessons</button><h2 style="font-size:26px;margin:4px 0">Your goal</h2>
       <div class="lx-form">
         <div><label>Which level are you aiming for?</label><div class="lx-seg-btns" id="lx-lv">${["N5", "N4"].map(x => `<button data-v="${x}" class="${x === lv ? "on" : ""}">${x}</button>`).join("")}</div></div>
@@ -725,7 +758,7 @@
     if (!lines.length) return A.toast("No sentences for this lesson yet.");
     R = null; hookMic();
     SH = { l, lines, i: 0, hide: !!A.S.set.shHide, scores: [], xp: 0, said: "", listening: false, res: null };
-    shRender(true);
+    A.focus(true); shRender(true);
   }
   function shRender(play) {
     const L = SH.lines[SH.i];
@@ -749,7 +782,7 @@
         : `<p class="lx-note">Say it out loud, then tap how it went.</p><div class="lx-self"><button data-s="ok">Nailed it</button><button data-s="close">Close</button><button data-s="miss">Missed it</button></div>`}
       ${fb}
       ${r ? `<button class="lx-go next" id="lx-next">${SH.i + 1 < SH.lines.length ? "Next sentence →" : "Finish"}</button>` : ""}</div>`;
-    $("#lx-quit").onclick = () => { shStop(); if (SH.xp) { saveXP(SH.xp); A.save(["meta"]); } const l = SH.l; SH = null; lesson(l); };
+    $("#lx-quit").onclick = () => { shStop(); if (SH.xp) { saveXP(SH.xp); A.save(["meta"]); } const l = SH.l; SH = null; if (ownPage()) lesson(l); else { A.focus(false); A.back(); } };
     $("#lx-say").onclick = () => A.speak(L.jp); $("#lx-slow").onclick = () => A.speak(L.jp, true);
     $("#lx-hide").onchange = e => { SH.hide = A.S.set.shHide = e.target.checked; A.save(["meta"]); $("#lx-sent").classList.toggle("hide", SH.hide && !SH.res); };
     const mic = $("#lx-mic"); if (mic) mic.onclick = shMic;
@@ -788,7 +821,9 @@
   function shFinish() {
     const n = SH.scores.length, avg = n ? Math.round(100 * SH.scores.reduce((a, b) => a + b, 0) / n) : 0, good = SH.scores.filter(x => x >= .75).length;
     SH.xp += 15; saveXP(SH.xp); A.save(["meta"]); A.renderStats();
-    const l = SH.l, xp = SH.xp; SH = null;
+    const l = SH.l, xp = SH.xp; SH = null; A.focus(false);
+    const sd = store()[l] = store()[l] || {}; sd.n = (sd.n || 0); sd.d = A.rollDay(); A.save(["meta"]);
+    try { localStorage.setItem("jp-sh-" + l, String(A.rollDay())); } catch (e) {}
     $("#card").innerHTML = `<div class="lx-end"><div class="lx-stars" style="color:var(--ok)">🎤</div><h2 style="margin:4px 0">Shadowing done</h2>
       <p>${avg >= 90 ? "すごい！ You sound great." : avg >= 75 ? "よくできました！ Nearly all of it came through." : "がんばりましたね！ Every round makes the next one easier."}</p>
       <div class="lx-tiles"><div><b>${avg}%</b><span>average match</span></div><div><b>${good}/${n}</b><span>clear</span></div><div><b>+${xp}</b><span>XP</span></div></div>
@@ -861,13 +896,13 @@
     const who = s => s === "男" ? "Man" : s === "女" ? "Woman" : s;
     const script = `<div class="lx-ex" style="margin:8px 0">${d.lines.map(l => `<p class="jp" style="margin:4px 0"><b style="font-size:14px;color:var(--mute)">${who(l[0])}</b> ${ruby(l[1])}</p>`).join("")}</div>`;
     const fb = !answered ? "" : `<div class="lx-fb ${ok ? "ok" : "no"}"><h3>${ok ? "正解！ Correct" : "Not quite"}</h3>
-      ${ok ? "" : `<span class="lab">Why “${esc(q.opts[q.pick].h)}” is wrong</span><p>${esc(d.x[q.opts[q.pick].i])}</p><span class="lab">The answer is “${esc(d.o[d.a])}”</span>`}
+      ${ok ? "" : d.jp ? `<span class="lab">The answer is「${ruby(d.o[d.a])}」</span>` : `<span class="lab">Why “${esc(q.opts[q.pick].h)}” is wrong</span><p>${esc(d.x[q.opts[q.pick].i])}</p><span class="lab">The answer is “${esc(d.o[d.a])}”</span>`}
       <p>${esc(d.why)}</p><span class="lab">What they said</span>${script}
       <button class="lx-play" id="lx-dl-play">▶ Play again</button><button class="lx-play" id="lx-dl-slow">Slow</button></div>${nextBtn()}`;
     return `<span class="lx-kind">${q.retry ? "Try again · " : ""}Listening · ${esc(d.lv)}</span>
       <p class="lx-q" style="font-size:20px;line-height:1.8;margin-bottom:0" lang="ja">${ruby(d.qj)}</p><p class="lx-en">${esc(d.q)}</p>
       ${answered ? "" : `<button class="lx-play lx-big" id="lx-dl-play">▶ Play the conversation</button><button class="lx-play" id="lx-dl-slow">Slow</button><p class="lx-note">Listen for the answer, then choose. You can play it as often as you like.</p>`}
-      <div class="lx-opts" style="margin-top:8px">${q.opts.map((o, i) => `<button class="lx-opt en ${answered ? (o.ok ? "is" : i === q.pick ? "no" : "") : ""}" data-o="${i}" ${answered ? "disabled" : ""}><span class="k">${i + 1}</span><span>${esc(o.h)}</span></button>`).join("")}</div>${fb}`;
+      <div class="lx-opts" style="margin-top:8px">${q.opts.map((o, i) => `<button class="lx-opt ${d.jp ? "" : "en"} ${answered ? (o.ok ? "is" : i === q.pick ? "no" : "") : ""}" data-o="${i}" ${answered ? "disabled" : ""} ${d.jp ? 'lang="ja"' : ""}><span class="k">${i + 1}</span><span>${d.jp ? ruby(o.h) : esc(o.h)}</span></button>`).join("")}</div>${fb}`;
   }
   function wireDlg(q) {
     $("#lx-dl-play").onclick = () => playDlg(q.d); $("#lx-dl-slow").onclick = () => playDlg(q.d, true);
@@ -908,5 +943,19 @@
       card("mock4", "N4 practice test", last ? `Last score ${last.p}% · 20 questions across vocabulary, grammar and listening` : "20 questions across vocabulary, grammar and listening, with a score for each section");
   }
 
-  window.LESSONS = { open, lesson, _seq: { learnSeq, hwSeq, loadData, refPoints, shadowLines } };
+  // What to do next in class: learn the lesson, then its homework, then shadowing.
+  function nextStep() {
+    const l = classLesson(), d = store()[l] || {}, t = A.rollDay();
+    let sh = 0; try { sh = +localStorage.getItem("jp-sh-" + l) || 0; } catch (e) {}
+    const step = !d.lr ? "learn" : !d.s ? "hw" : !sh ? "sh" : d.s < 3 ? "hw" : "ref";
+    const title = step === "learn" ? `Learn lesson ${l}` : step === "hw" ? `Lesson ${l} homework` : step === "sh" ? `Shadow lesson ${l}` : "Weekly refresher";
+    const sub = step === "learn" ? "The new grammar explained, then quick questions" : step === "hw" ? (d.s ? `Best ${d.b}% · go for 3 stars` : "Questions written for this lesson, scored with stars") : step === "sh" ? "Hear each sentence and say it back" : "15 questions on older grammar you've missed most";
+    return { l, step, title, sub, doneToday: d.d === t, run: () => {
+      history.pushState({ r: "lessons" }, ""); A.setRoute("lessons");
+      loadData().then(() => step === "sh" ? shadow(l) : step === "ref" ? startRefresher() : start(l, step));
+    } };
+  }
+  function listen() { loadData().then(() => TRACK.dlg()); }
+  function stop() { if (SH) shStop(); R = null; SH = null; }
+  window.LESSONS = { open, lesson, nextStep, listen, stop, _seq: { learnSeq, hwSeq, loadData, refPoints, shadowLines } };
 })();

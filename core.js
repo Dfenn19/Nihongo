@@ -97,7 +97,8 @@
   }
 
   // ---- Spaced repetition (simplified SM-2) ----
-  function dayNum(d) { d = d || new Date(); return Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 864e5); }
+  // Day number of the local calendar date (UTC-based so clock changes and time zones never shift it).
+  function dayNum(d) { d = d || new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); }
   function grade(card, g, today) {
     card = Object.assign({ i: 0, e: 2.5, r: 0, l: 0, s: 0 }, card || {});
     card.s++;
@@ -108,6 +109,7 @@
       if (g === "easy") { i = Math.round(Math.max(i, 2) * 1.4); card.e += 0.15; }
       card.r++; card.i = Math.max(1, i); card.d = today + card.i; card.miss = 0;
     }
+    card.e = Math.round(card.e * 100) / 100;
     return card;
   }
 
