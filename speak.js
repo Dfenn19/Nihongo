@@ -135,6 +135,7 @@
     if (!s || (early && !scored.length)) return A.route === "speak" ? home() : A.back();
     const avg = scored.length ? Math.round(100 * scored.reduce((a, b) => a + b, 0) / scored.length) : 0;
     const P = prog(), p = P[s.id] = P[s.id] || { n: 0, b: 0, d: 0 }; p.n++; p.b = Math.max(p.b, avg); p.d = A.rollDay();
+    if (A.planEvent) A.planEvent({ type: "speak" });
     A.save(["meta"]); A.renderStats();
     $("#card").innerHTML = `<div class="lx-end"><div class="lx-stars" style="color:var(--ok)">話</div><h2 style="margin:4px 0">${esc(s.title)}: done</h2>
       <p>${avg >= 90 ? "すごい！ That sounded great." : avg >= 70 ? "よくできました！ Nearly all of it." : "がんばりましたね！ Do it again tomorrow and it'll come easier."}</p>
@@ -145,5 +146,5 @@
     $("#sp-done").onclick = () => A.back();
   }
   function stop() { const d = A.dict; if (SS && d && d.active()) d.stop().catch(() => {}); SS = null; }
-  window.SPEAK = { open, summary, stop, _load: load };
+  window.SPEAK = { open, summary, stop, _load: load, run: id => load().then(() => runSub(SD.sub.find(d => d.id === id) || suggest())) };
 })();

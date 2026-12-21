@@ -618,6 +618,7 @@
     if (R.kind === "hw") { d.b = Math.max(d.b || 0, pct); d.s = Math.max(d.s || 0, earned); d.lr = 1; }
     if (R.kind === "mock4") { const m = S.n4 = S.n4 || {}; m.mock = (m.mock || []).concat([{ d: A.rollDay(), p: pct, c: R.cats }]).slice(-20); }
     if (R.kind === "refresh") S.ref = { d: A.rollDay(), b: pct, n: ((S.ref && S.ref.n) || 0) + 1 };
+    if (A.planEvent) { A.planEvent({ type: "lesson", l: R.l, kind: R.kind }); if (R.kind === "dlg") A.planEvent({ type: "listen" }); }
     // Grammar points you missed come back in the Grammar reviews today.
     const t = A.rollDay();
     R.missedPts.forEach(id => { const k = "g:" + id, c = S.srs.g[k]; if (c) c.d = Math.min(c.d, t); else S.srs.g[k] = JP.grade(null, "again", t); });
@@ -837,6 +838,7 @@
     SH.xp += 15; saveXP(SH.xp); A.save(["meta"]); A.renderStats();
     const l = SH.l, xp = SH.xp; SH = null; A.focus(false);
     const sd = store()[l] = store()[l] || {}; sd.n = (sd.n || 0); sd.d = A.rollDay(); A.save(["meta"]);
+    if (A.planEvent) A.planEvent({ type: "lesson", l, kind: "sh" });
     try { localStorage.setItem("jp-sh-" + l, String(A.rollDay())); } catch (e) {}
     $("#card").innerHTML = `<div class="lx-end"><div class="lx-stars" style="color:var(--ok)">🎤</div><h2 style="margin:4px 0">Shadowing done</h2>
       <p>${avg >= 90 ? "すごい！ You sound great." : avg >= 75 ? "よくできました！ Nearly all of it came through." : "がんばりましたね！ Every round makes the next one easier."}</p>
@@ -990,12 +992,20 @@
     const step = !d.lr ? "learn" : !d.s ? "hw" : !sh ? "sh" : d.s < 3 ? "hw" : "ref";
     const title = step === "learn" ? `Learn lesson ${l}` : step === "hw" ? `Lesson ${l} homework` : step === "sh" ? `Shadow lesson ${l}` : "Weekly refresher";
     const sub = step === "learn" ? "The new grammar explained, then quick questions" : step === "hw" ? (d.s ? `Best ${d.b}% · go for 3 stars` : "Questions written for this lesson, scored with stars") : step === "sh" ? "Hear each sentence and say it back" : "15 questions on older grammar you've missed most";
-    return { l, step, title, sub, doneToday: d.d === t, run: () => {
-      history.pushState({ r: "lessons" }, ""); A.setRoute("lessons");
-      loadData().then(() => step === "sh" ? shadow(l) : step === "ref" ? startRefresher() : start(l, step));
-    } };
+    return { l, step, title, sub, doneToday: d.d === t, run: () => runStep(l, step) };
+  }
+  // Runs one step without leaving the current screen, so finishing returns there (Today's plan ticks it off).
+  function runStep(l, step) { loadData().then(() => step === "sh" ? shadow(l) : step === "ref" ? startRefresher() : start(l, step)); }
+  // Revising earlier lessons: the first lesson before your class lesson that doesn't have 3 stars yet.
+  function reviewStep() {
+    const now = classLesson(), st = store();
+    for (let l = 1; l < now; l++) {
+      const d = st[l] || {};
+      if ((d.s || 0) < 3) return { l, title: `Revise lesson ${l}`, sub: d.s ? `Homework · best ${d.b}%, go for 3 stars` : "Homework for an earlier lesson, scored with stars" };
+    }
+    return null;
   }
   function listen() { loadData().then(() => TRACK.dlg()); }
   function stop() { if (SH) shStop(); R = null; SH = null; }
-  window.LESSONS = { open, lesson, nextStep, listen, stop, _seq: { learnSeq, hwSeq, loadData, refPoints, shadowLines } };
+  window.LESSONS = { open, lesson, nextStep, runStep, reviewStep, listen, stop, goal: () => goalForm && goalForm(), _seq: { learnSeq, hwSeq, loadData, refPoints, shadowLines } };
 })();

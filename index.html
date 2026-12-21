@@ -263,6 +263,17 @@ button.opt{background:var(--bg);text-align:left;width:100%}
 .start b{display:block;font-size:21px}.start span{opacity:.85;font-size:14px}
 .start[disabled]{background:var(--bg);color:var(--ink);box-shadow:none;border:1.5px solid var(--line)}
 .plan{display:grid;gap:8px}
+.planh{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.planh span{color:var(--mute);font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
+.planpg{height:8px;border-radius:999px;background:var(--line);overflow:hidden;margin:0 0 12px}.planpg i{display:block;height:100%;background:var(--ok);border-radius:999px;transition:width .4s}
+.plan-all{border-radius:14px;padding:10px 14px;background:color-mix(in srgb,var(--ok) 14%,var(--bg));border:1.5px solid var(--ok);font-weight:700;margin:0 0 10px}
+.pl{padding:0!important;gap:0!important}
+.pl .ck{flex:none;width:52px;align-self:stretch;border:0;background:none;display:grid;place-items:center;font-size:0;position:relative}
+.pl .ck::before{content:"";grid-area:1/1;width:26px;height:26px;border-radius:8px;border:2px solid var(--mute);box-sizing:border-box}
+.pl.done .ck::before{background:var(--ok);border-color:var(--ok)}
+.pl.done .ck::after{content:"✓";grid-area:1/1;font-size:17px;line-height:1;font-weight:900;color:light-dark(#fff,#062014)}
+.pl .pb{flex:1;display:flex;align-items:center;gap:10px;text-align:left;border:0;background:none;padding:12px 14px 12px 0;min-height:66px;color:var(--ink)}
+.pl .pb>span:first-child{flex:1}.pl .pb b{display:block;font-size:17px}.pl .pb>span:first-child>span{display:block;color:var(--mute);font-size:14px}
+.pl.done .pb b{color:var(--mute);text-decoration:line-through;text-decoration-thickness:1.5px}
 .pl{display:flex;align-items:center;gap:12px;text-align:left;border:1.5px solid var(--line);background:var(--bg);border-radius:16px;padding:12px 14px;min-height:68px}
 .pl .gl{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:900;font-size:19px;background:var(--ai-soft);color:var(--ai)}
 .pl b{display:block;font-size:17px}.pl>span:nth-child(2){flex:1}.pl>span:nth-child(2) span{display:block;color:var(--mute);font-size:14px}
@@ -307,6 +318,7 @@ const isObj = x => !!x && typeof x === "object" && !Array.isArray(x);
 const num = (x, d) => Number.isFinite(+x) && x !== null && x !== "" ? +x : d;
 function cleanCards(c){ const out = {}; if (!isObj(c)) return out; for (const [k, v] of Object.entries(c)) { if (!isObj(v) || !Number.isFinite(+v.d)) continue; out[k] = {i: num(v.i, 0), e: Math.min(4, Math.max(1.3, num(v.e, 2.5))), r: num(v.r, 0), l: num(v.l, 0), s: num(v.s, 0), d: +v.d, miss: v.miss ? 1 : 0}; } return out; }
 function cleanLog(L){ const out = {}; if (!isObj(L)) return out; for (const [k, e] of Object.entries(L)) { if (!Number.isFinite(+k) || !isObj(e)) continue; const o = {}; for (const [a, v] of Object.entries(e)) { if (Array.isArray(v) && v.length === 2) o[a] = [num(v[0], 0), num(v[1], 0)]; else if (a === "kn" && isObj(v)) o.kn = Object.fromEntries(Object.entries(v).map(([x, y]) => [x, num(y, 0)])); else if (typeof v === "number" && Number.isFinite(v)) o[a] = v; } out[+k] = o; } return out; }
+function cleanPlan(x){ if (!isObj(x) || !Array.isArray(x.items)) return null; const str = (v, n) => String(v == null ? "" : v).slice(0, n); return {d: num(x.d, 0), items: x.items.filter(isObj).slice(0, 12).map(i => ({id: str(i.id, 8), gl: str(i.gl, 2), t: str(i.t, 80), s: str(i.s, 160), l: num(i.l, 0), step: str(i.step, 8), ref: str(i.ref, 20), done: i.done ? 1 : 0, man: i.man ? 1 : 0}))}; }
 function cleanSp(x){ const o = {}; if (!isObj(x)) return o; for (const [k, v] of Object.entries(x)) if (isObj(v)) o[String(k).slice(0, 40)] = {n: num(v.n, 0), b: num(v.b, 0), d: num(v.d, 0)}; return o; }
 function cleanLessons(x){ const out = {}; if (!isObj(x)) return out; for (const [k, d] of Object.entries(x)) { if (!isObj(d) || !(+k >= 1 && +k <= 50)) continue; out[+k] = {}; for (const f of ["lr","s","b","n","d"]) if (d[f] !== undefined) out[+k][f] = num(d[f], 0); out[+k].s = Math.min(3, Math.max(0, out[+k].s || 0)); if (!out[+k].s) delete out[+k].s; } return out; }
 function cleanN4(x){ if (!isObj(x)) return {}; const o = {}; ["w","k"].forEach(k => { o[k] = {}; if (isObj(x[k])) for (const [i, c] of Object.entries(x[k])) if (isObj(c)) o[k][+i || 0] = {s: num(c.s, 0), n: num(c.n, 0), d: num(c.d, 0)}; }); if (isObj(x.dl)) o.dl = Object.fromEntries(Object.entries(x.dl).map(([i, v]) => [+i || 0, v ? 1 : 0])); if (Array.isArray(x.mock)) o.mock = x.mock.filter(isObj).map(m => ({d: num(m.d, 0), p: num(m.p, 0), c: isObj(m.c) ? Object.fromEntries(Object.entries(m.c).filter(([, v]) => Array.isArray(v)).map(([c, v]) => [String(c).slice(0, 20), [num(v[0], 0), Math.max(1, num(v[1], 1))]])) : {}})); return o; }
@@ -322,7 +334,7 @@ function merge(j){
   const mock = (Array.isArray(j.mock) ? j.mock : []).filter(isObj).map(m => ({t: num(m.t, 0), lk: num(m.lk, 0), li: num(m.li, 0), ...(m.ex ? {ex: 1} : {})}));
   const quiz = (Array.isArray(j.quiz) ? j.quiz : []).filter(isObj).map(q => ({t: num(q.t, 0), g: String(q.g || "").slice(0, 20), r: num(q.r, 0), n: Math.max(1, num(q.n, 1))}));
   const goal = isObj(j.goal) ? {lv: j.goal.lv === "N4" ? "N4" : "N5", daily: Math.max(5, num(j.goal.daily, 30)), date: /^\d{4}-\d{2}-\d{2}$/.test(j.goal.date || "") ? j.goal.date : ""} : null;
-  const out = {srs, set, day, mock, log: cleanLog(j.log), quiz, lessons: cleanLessons(j.lessons), xp: Math.max(0, num(j.xp, 0)), goal, ref: isObj(j.ref) ? {d: num(j.ref.d, 0), b: num(j.ref.b, 0), n: num(j.ref.n, 0)} : null, n4: cleanN4(j.n4), kj: isObj(j.kj) ? cleanCards(j.kj) : {}, sp: cleanSp(j.sp), bk: num(j.bk, 0), ts: num(j.ts, 0)};
+  const out = {srs, set, day, mock, log: cleanLog(j.log), quiz, lessons: cleanLessons(j.lessons), xp: Math.max(0, num(j.xp, 0)), goal, ref: isObj(j.ref) ? {d: num(j.ref.d, 0), b: num(j.ref.b, 0), n: num(j.ref.n, 0)} : null, n4: cleanN4(j.n4), kj: isObj(j.kj) ? cleanCards(j.kj) : {}, sp: cleanSp(j.sp), plan: cleanPlan(j.plan), bk: num(j.bk, 0), ts: num(j.ts, 0)};
   if (!set.dn2) { set.dn2 = 1; if (new Date().getTimezoneOffset() < 0) shiftDays(out, 1); }
   return out;
 }
@@ -350,7 +362,7 @@ function flush(){
   const ks = [...dirty]; dirty.clear();
   writing = writing.then(async () => {
     for (const k of ks) {
-      const body = k === "meta" ? {set:S.set, day:S.day, mock:S.mock, log:S.log, quiz:S.quiz, lessons:S.lessons, xp:S.xp, goal:S.goal, ref:S.ref, n4:S.n4, kj:S.kj, sp:S.sp, bk:S.bk, ts:S.ts} : {c:S.srs[k], ts:S.ts};
+      const body = k === "meta" ? {set:S.set, day:S.day, mock:S.mock, log:S.log, quiz:S.quiz, lessons:S.lessons, xp:S.xp, goal:S.goal, ref:S.ref, n4:S.n4, kj:S.kj, sp:S.sp, plan:S.plan, bk:S.bk, ts:S.ts} : {c:S.srs[k], ts:S.ts};
       try { await store.doc(k).set(body); syncNote = "Synced to your account"; }
       catch(e){ syncNote = e && e.code === "quota_exceeded" ? "Sync storage is full: saved on this device only" : "Couldn't sync: saved on this device"; }
     }
@@ -668,26 +680,60 @@ function examPace(){
   return {left, todo, need, have, ok: need <= have, msg: !todo ? `Every ${g.lv} item is started. Keep up the reviews.` : need <= have ? `On track: ${todo} items to go, ${have} new a day${paced && have > set ? " (raised to keep pace)" : ""} finishes them three weeks before the test.` : `Behind: about ${need} new items a day would finish three weeks early, and Today adds ${have}. ${paced ? "That's the most pacing will add; a few extra sessions will close the gap." : "Turn on pacing in Settings."}`};
 }
 function ring(v, max, label){ const r = 26, c = 2 * Math.PI * r, f = Math.min(1, max ? v / max : 0); return `<svg viewBox="0 0 64 64" class="ring" role="img" aria-label="${esc(label)}"><circle cx="32" cy="32" r="${r}" class="rt"/><circle cx="32" cy="32" r="${r}" class="rf" stroke-dasharray="${c * f} ${c}" transform="rotate(-90 32 32)"/></svg>`; }
+// ---------- Today's plan: a checklist made once a day ----------
+// Built the first time Today opens each day, so the items stay put while you tick them off; tomorrow it moves on.
+function buildPlan(){
+  const t = rollDay(), items = [];
+  items.push({id: "rv", gl: "復", t: "Today's reviews", s: ""});
+  const lx = window.LESSONS && LESSONS.nextStep ? LESSONS.nextStep() : null;
+  if (lx) items.push({id: "lx", gl: "課", t: lx.title, s: lx.sub, l: lx.l, step: lx.step});
+  const old = window.LESSONS && LESSONS.reviewStep ? LESSONS.reviewStep() : null;
+  if (old) items.push({id: "old", gl: "習", t: old.title, s: old.sub, l: old.l, step: "hw"});
+  if (window.KANJI) items.push({id: "kj", gl: "字", t: "Kanji", s: ""});
+  const sp = window.SPEAK && SPEAK.summary ? SPEAK.summary() : null;
+  if (sp && sp.id) items.push({id: "sp", gl: "話", t: sp.title, s: sp.sub, ref: sp.id});
+  items.push({id: "li", gl: "聴", t: "Listening", s: "A round of JLPT-style conversations at real-test speed"});
+  items.push({id: "q1", gl: "試", t: "One N5 test question", s: "A random question from the test: vocabulary, grammar, reading or listening"});
+  S.plan = {d: t, items: items.map(i => Object.assign({l: 0, step: "", ref: "", done: 0, man: 0}, i))};
+  save(["meta"]);
+}
+function planItems(){
+  const t = rollDay();
+  if (!S.plan || S.plan.d !== t || !S.plan.items.length) buildPlan();
+  // A plan made before the speaking or lesson data loaded is filled in once it has.
+  else if (!S.plan.items.some(i => i.id === "sp") && window.SPEAK && SPEAK.summary && SPEAK.summary().id) { const sp = SPEAK.summary(); S.plan.items.splice(S.plan.items.findIndex(i => i.id === "li"), 0, {id: "sp", gl: "話", t: sp.title, s: sp.sub, l: 0, step: "", ref: sp.id, done: 0, man: 0}); save(["meta"]); }
+  return S.plan.items;
+}
+function planDone(id){ const it = planItems().find(i => i.id === id); if (it && !it.done) { it.done = 1; save(["meta"]); } }
+// Called when something finishes, so the matching plan item ticks itself.
+function planEvent(ev){
+  const items = planItems();
+  if (ev.type === "lesson") {
+    const lx = items.find(i => i.id === "lx"), old = items.find(i => i.id === "old");
+    const kind = ev.kind === "refresh" ? "ref" : ev.kind;
+    if (lx && ((lx.l === ev.l && lx.step === kind) || (lx.step === "ref" && kind === "ref"))) planDone("lx");
+    if (old && old.l === ev.l && kind === "hw") planDone("old");
+  } else planDone({kanji: "kj", speak: "sp", listen: "li", q1: "q1"}[ev.type]);
+}
 function renderToday(){
   const st = streakInfo(), tc = todayCount(), ans = todayAnswers(), goalN = (S.goal && S.goal.daily) || S.set.daily || 30, pace = examPace();
-  const lx = window.LESSONS && LESSONS.nextStep ? LESSONS.nextStep() : null;
   const kj = window.KANJI && KANJI.summary ? KANJI.summary() : null;
-  const sp = window.SPEAK && SPEAK.summary ? SPEAK.summary() : null;
   const mins = Math.max(3, Math.round(tc.shown * .4));
-  const e = (S.log || {})[rollDay()] || {};
-  const plan = [];
-  if (lx) plan.push({id: "lx", gl: "課", t: lx.title, s: lx.sub, done: lx.doneToday});
-  if (kj) plan.push({id: "kj", gl: "字", t: "Kanji", s: kj.due || kj.fresh ? `${kj.due} to review${kj.fresh ? ` · ${kj.fresh} new` : ""} · writing and readings` : `All caught up · ${kj.learnt} of ${kj.total} learnt`, done: !!e.kj && !kj.due});
-  if (sp) plan.push({id: "sp", gl: "話", t: sp.title, s: sp.sub, done: !!e.sp});
-  plan.push({id: "li", gl: "聴", t: "Listening", s: "One JLPT-style conversation at real-test speed", done: !!(e.dl)});
+  const plan = planItems();
+  const live = {rv: tc.shown ? `${tc.shown} cards left · about ${mins} minutes` : "All done for today", kj: kj ? (kj.due || kj.fresh ? `${kj.due} to review${kj.fresh ? ` · ${kj.fresh} new` : ""} · writing and readings` : `All caught up · ${kj.learnt} of ${kj.total} learnt`) : ""};
+  const isDone = p => !!(p.done || p.man || (p.id === "rv" && !tc.shown));
+  const nDone = plan.filter(isDone).length;
   const bkDays = S.bk ? Math.floor((Date.now() - S.bk) / 864e5) : null;
   $("#card").innerHTML = `<div class="hero">
       <div class="hst"><div class="hring">${ring(ans, goalN, `${ans} of ${goalN} answers today`)}<b>${Math.min(ans, 999)}</b></div><div><b>${ans >= goalN ? "Daily goal done ✓" : `${ans} / ${goalN} answers today`}</b><span>🔥 ${st.n} day streak${st.frozen.length && st.frozen[0] >= rollDay() - 2 ? " · a missed day was forgiven" : ""} · +${xpToday()} XP today</span></div></div>
-      ${pace ? `<p class="pace ${pace.ok ? "ok" : pace.left >= 0 && pace.todo ? "behind" : ""}"><b>${S.goal.lv} · ${pace.left >= 0 ? `${pace.left} days` : "date passed"}</b> ${esc(pace.msg)}</p>` : `<p class="pace"><b>No test date set.</b> Set your goal in Lessons and the app will pace your new items to your exam.</p>`}
-      <button class="start" id="start" ${tc.shown ? "" : "disabled"}><b>${tc.shown ? "Start today's session" : "Reviews all done for today"}</b><span>${tc.shown ? `${tc.shown} cards · about ${mins} minutes · reviews first, then new` : "Pick something below, or learn a few new cards."}</span></button>
+      ${pace ? `<p class="pace ${pace.ok ? "ok" : pace.left >= 0 && pace.todo ? "behind" : ""}"><b>${S.goal.lv} · ${pace.left >= 0 ? `${pace.left} days` : "date passed"}</b> ${esc(pace.msg)}</p>` : `<p class="pace"><b>No test date set.</b> <button class="lx-link" id="setgoal" style="border:0;background:none;color:var(--ai);font-weight:700;padding:0;font-size:inherit">Set your goal</button> and the app will pace your new items to your exam.</p>`}
+      <button class="start" id="start" ${tc.shown ? "" : "disabled"}><b>${tc.shown ? "Start today's session" : "Reviews all done for today"}</b><span>${tc.shown ? `${tc.shown} cards · about ${mins} minutes · reviews first, then new` : "Work through the plan below, or learn a few new cards."}</span></button>
     </div>
-    <h2 class="sech">Today's plan</h2>
-    <div class="plan">${plan.map(p => `<button class="pl ${p.done ? "done" : ""}" data-plan="${p.id}"><span class="gl">${p.done ? "✓" : p.gl}</span><span><b>${esc(p.t)}</b><span>${esc(p.s)}</span></span><span class="go">›</span></button>`).join("")}</div>
+    <div class="planh"><h2 class="sech">Today's plan</h2><span>${nDone} of ${plan.length} done</span></div>
+    <div class="pg planpg" role="progressbar" aria-valuemin="0" aria-valuemax="${plan.length}" aria-valuenow="${nDone}"><i style="width:${Math.round(100 * nDone / plan.length)}%"></i></div>
+    ${nDone === plan.length ? `<p class="plan-all">お疲[つか]れさま！ Everything on today's plan is done. Tomorrow's plan moves on from here.</p>`.replace(/お疲\[つか\]れさま/, "<ruby>お疲<rt>つか</rt></ruby>れさま") : ""}
+    <div class="plan">${plan.map(p => { const d = isDone(p); return `<div class="pl ${d ? "done" : ""}"><button class="ck" data-tick="${p.id}" role="checkbox" aria-checked="${d}" aria-label="Mark ${esc(p.t)} as ${d ? "not done" : "done"}">${d ? "✓" : ""}</button><button class="pb" data-plan="${p.id}"><span><b>${esc(p.t)}</b><span>${esc(live[p.id] !== undefined && live[p.id] ? live[p.id] : p.s)}</span></span><span class="go">›</span></button></div>`; }).join("")}</div>
+    <p class="note" style="margin-top:8px">Items tick themselves when you finish them. Did one somewhere else? Tap its box.</p>
     ${!tc.shown ? `<div class="row"><button class="btn ghostb" id="more5">Learn 5 new cards</button></div>` : ""}`;
   const L = S.log || {}, t = rollDay(), wd = (t + 3) % 7;
   const week = Array.from({length: 7}, (_, i) => { const d = t - wd + i, n = dayTotal(L[d]) + ((L[d] && L[d].sh) || 0); return `<div class="wd ${d === t ? "now" : ""} ${d > t ? "fut" : ""} ${st.frozen.includes(d) ? "frz" : ""}"><i class="c${n === 0 ? 0 : n < 10 ? 1 : n < 30 ? 2 : n < 60 ? 3 : 4}"></i><span>${fmtDate(d, {weekday: "narrow"})}</span></div>`; }).join("");
@@ -696,14 +742,18 @@ function renderToday(){
     ${ws.length ? `<h3>Weak spots</h3><p>${ws.length} items you've missed most. A quick round brings them back into shape.</p><div class="row" style="margin-top:6px"><button class="btn ghostb" id="weak">Practise ${ws.length} weak spots</button></div>` : ""}
     ${STANDALONE && (bkDays === null || bkDays >= 14) ? `<h3>Back up</h3><p>${bkDays === null ? "You haven't saved a backup yet." : `Your last backup was ${bkDays} days ago.`} Your progress lives only on this phone, so save a copy now and then.</p><div class="row" style="margin-top:6px"><button class="btn ghostb" data-go="settings">Back up in Settings</button></div>` : ""}</div>`;
   $("#start").onclick = () => startSession(buildToday(), "today");
+  if ($("#setgoal")) $("#setgoal").onclick = () => { go("lessons"); setTimeout(() => window.LESSONS && LESSONS.goal && LESSONS.goal(), 50); };
   if ($("#more5")) $("#more5").onclick = () => startSession(interleave(...ALLK.map(kind => newPool(kind).filter(k => !S.srs[kind][k]).slice(0, 2))).slice(0, 5), "today");
   if ($("#weak")) $("#weak").onclick = () => startSession(ws.map(w => w.k), "today");
+  $("#card").querySelectorAll("[data-tick]").forEach(b => b.onclick = () => { const it = plan.find(i => i.id === b.dataset.tick); if (!it) return; if (isDone(it)) { it.done = 0; it.man = 0; } else it.man = 1; save(["meta"]); renderToday(); });
   $("#card").querySelectorAll("[data-plan]").forEach(b => b.onclick = () => {
-    const id = b.dataset.plan;
-    if (id === "lx" && lx) lx.run();
-    else if (id === "kj") { history.pushState({r: "kanji"}, ""); route = "kanji"; markNav("kanji"); KANJI.open(true); }
-    else if (id === "sp") { history.pushState({r: "speak"}, ""); route = "speak"; markNav("speak"); SPEAK.open(true); }
-    else if (id === "li") LESSONS.listen();
+    const it = plan.find(i => i.id === b.dataset.plan); if (!it) return;
+    if (it.id === "rv") return tc.shown ? startSession(buildToday(), "today") : startSession(interleave(...ALLK.map(kind => newPool(kind).filter(k => !S.srs[kind][k]).slice(0, 2))).slice(0, 5), "today");
+    if (it.id === "lx" || it.id === "old") return LESSONS.runStep(it.l, it.step);
+    if (it.id === "kj") return KANJI.open(true);
+    if (it.id === "sp") return SPEAK.run(it.ref);
+    if (it.id === "li") return LESSONS.listen();
+    if (it.id === "q1") return startQuiz("one");
   });
 }
 function renderLearn(){
@@ -1343,6 +1393,7 @@ let QZ = null;
 function startQuiz(g){
   const c = /^c-/.test(g);
   (c ? loadCounters() : loadExam().catch(() => null)).then(() => {
+    if (g === "one") { const cat = pick(["vocab", "grammar", "reading", "listening"], 1)[0]; let pool = shuffle(buildMock(QUIZ[cat])); if (cat === "grammar") pool = pool.concat(gramQs(2)); QZ = {g, qs: shuffle(pool).slice(0, 1), i: 0, r: 0, picked: null, t0: Date.now()}; focus(true); return renderQuiz(); }
     let qs = c ? buildCounterQuiz(g) : shuffle(buildMock(QUIZ[g]));
     if (g === "grammar") qs = shuffle(qs.concat(gramQs(3)));
     if (g === "reading") qs = qs.concat(midQs(1, true));
@@ -1370,13 +1421,14 @@ function renderQuiz(){
   $("#qz-x").onclick = () => { focus(false); startMode(route); };
   $("#card").querySelectorAll("[data-q]").forEach(b => b.onclick = () => speak(b.dataset.q, !!b.dataset.slow));
   $("#card").querySelectorAll("[data-o]").forEach(b => b.onclick = () => { QZ.picked = +b.dataset.o; if (QZ.picked === q.ans) QZ.r++; try { navigator.vibrate && navigator.vibrate(QZ.picked === q.ans ? 25 : [50, 60, 50]); } catch(e){} logActivity(/^c-/.test(QZ.g) ? "c" : "q", QZ.picked === q.ans ? 1 : 0, 1); save(["meta"]); renderQuiz(); });
-  if (answered) { $("#qz-next").onclick = () => { QZ.i++; QZ.picked = null; renderQuiz(); window.scrollTo({top:0}); }; const f = $(".qfb"); if (f) f.scrollIntoView({block: "nearest", behavior: "smooth"}); }
+  if (answered && QZ.g === "one") { planEvent({type: "q1"}); addXP(QZ.r ? 3 : 1); $("#qz-next").textContent = "Back to Today"; $("#qz-next").onclick = () => { focus(false); startMode(route); }; }
+  else if (answered) { $("#qz-next").onclick = () => { QZ.i++; QZ.picked = null; renderQuiz(); window.scrollTo({top:0}); }; const f = $(".qfb"); if (f) f.scrollIntoView({block: "nearest", behavior: "smooth"}); }
   else if (q.sec === "li" && S.set.autoplay) { const b = $("#card [data-q]"); if (b) speak(b.dataset.q); }
 }
 
 // ---------- standalone extras, backup ----------
 const STANDALONE = !!window.APP_STANDALONE;
-const APP_VERSION = "21 Dec, 180 conversations with transcripts";
+const APP_VERSION = "22 Dec, daily checklist";
 const RECORD = STANDALONE && !!(navigator.mediaDevices && window.MediaRecorder);
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
@@ -1449,7 +1501,7 @@ function wireBackup(){
 }
 // ---------- bridge for lessons.js ----------
 window.APP = { $, esc, ruby, JP, speak, toast, shuffle, rollDay, logReview, save, renderStats, knownNow, dayTotal, go, focus, stopAudio, addXP, isoDay, fmtDate, logActivity,
-  streak: () => streakInfo().n, back: () => startMode(route), setRoute: r => { route = r; markNav(r); }, startSession, get route(){ return route; },
+  streak: () => streakInfo().n, back: () => startMode(route), planEvent, setRoute: r => { route = r; markNav(r); }, startSession, get route(){ return route; },
   get S(){ return S; }, get N5(){ return N5; }, get dict(){ return dict; }, get G(){ return G; }, get GI(){ return GI; } };
 // ---------- boot ----------
 async function boot(){

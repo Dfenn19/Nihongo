@@ -240,6 +240,7 @@
     const s = KS; KS = null; A.focus(false);
     if (!s || (!s.done && early)) return A.route === "kanji" ? home() : A.back();
     const pct = s.done ? Math.round(100 * s.right / s.done) : 0;
+    if (A.planEvent) A.planEvent({ type: "kanji" });
     $("#card").innerHTML = `<div class="lx-end"><div class="lx-stars" style="color:var(--ok)">字</div><h2 style="margin:4px 0">Kanji session done</h2>
       <p>${pct >= 90 ? "すごい！ Excellent." : pct >= 70 ? "よくできました！ Well done." : "がんばりましたね！ The ones you missed come back tomorrow."}</p>
       <div class="lx-tiles"><div><b>${pct}%</b><span>right</span></div><div><b>+${s.xp}</b><span>XP</span></div><div><b>${s.done}</b><span>answers</span></div></div>
