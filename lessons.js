@@ -89,6 +89,20 @@
 .lx-intro h4{margin:14px 0 4px;font-size:14px;color:var(--mute)}
 .lx-intro .watch{border-left:3px solid var(--shu);padding:6px 12px;border-radius:0 10px 10px 0;background:var(--shu-soft)}
 .lx-ex{list-style:none;padding:0;margin:6px 0 0;display:grid;gap:8px}
+.lx-peek{margin-top:12px;border:1.5px dashed var(--line);border-radius:14px;padding:4px 12px}
+.lx-peek summary{cursor:pointer;font-weight:700;padding:8px 0;color:var(--ai);min-height:28px}
+.lx-trtools{display:flex;flex-wrap:wrap;gap:14px;margin:8px 0 6px;font-size:14px;color:var(--mute)}
+.lx-trtools label{display:flex;align-items:center;gap:6px;min-height:36px}
+.lx-trtools input{width:20px;height:20px;accent-color:var(--ai)}
+.lx-tr{display:grid;gap:6px}
+.lx-tl{position:relative;display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:baseline;text-align:left;border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:8px 34px 8px 10px;min-height:48px;color:var(--ink);transition:border-color .2s,background .2s}
+.lx-tl b{font-size:12px;color:var(--mute);min-width:4.2em}
+.lx-tl .jp{font-size:18px;line-height:1.9}
+.lx-tl .en{grid-column:2;display:none;color:var(--mute);font-size:14px;line-height:1.4}
+.lx-tr.showen .lx-tl .en{display:block}
+.lx-tr.nofuri rt{visibility:hidden}
+.lx-tl i{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--ai);font-size:13px}
+.lx-tl.on{border-color:var(--ai);background:var(--ai-soft)}
 .lx-ex li{border:1px solid var(--line);border-radius:12px;padding:8px 12px}
 .lx-ex .jp{font-size:20px;line-height:1.9}.lx-ex .e{color:var(--mute);font-size:15px}
 .lx-end{text-align:center}
@@ -882,10 +896,35 @@
     else wireAfter(q.say || "");
   }
   // dialogues
-  function playDlg(d, slow) {
-    const ls = d.lines.slice();
-    const step = () => { const l = ls.shift(); if (l) A.speak(l[1], slow, () => setTimeout(step, 700), { who: l[0] }); };
-    step();
+  // Plays the conversation line by line, lighting up each line in the transcript as it's spoken.
+  let dlgRun = 0;
+  function markLine(i) { document.querySelectorAll(".lx-tl").forEach(el => el.classList.toggle("on", +el.dataset.l === i)); }
+  function playDlg(d, slow, only) {
+    const id = ++dlgRun;
+    const idx = only !== undefined ? [only] : d.lines.map((_, i) => i);
+    const step = k => {
+      if (id !== dlgRun) return;
+      const i = idx[k]; if (i === undefined) { markLine(-1); return; }
+      markLine(i); const el = document.querySelector(`.lx-tl[data-l="${i}"]`); if (el && el.closest("details[open], .lx-fb")) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      A.speak(d.lines[i][1], slow, () => setTimeout(() => step(k + 1), 700), { who: d.lines[i][0] });
+    };
+    step(0);
+  }
+  const whoName = s => s === "男" ? "Man" : s === "女" ? "Woman" : s === "先生" ? "Teacher" : s;
+  // The transcript: tap a line to hear just that line; furigana, English and slow playback can be switched.
+  function scriptHTML(d) {
+    const set = A.S.set, en = d.lines.some(l => l[2]);
+    return `<div class="lx-trtools"><label><input type="checkbox" data-tr="trFuri" ${set.trFuri !== false ? "checked" : ""}> Furigana</label>${en ? `<label><input type="checkbox" data-tr="trEn" ${set.trEn ? "checked" : ""}> English</label>` : ""}<label><input type="checkbox" data-tr="trSlow" ${set.trSlow ? "checked" : ""}> Slow</label></div>
+      <div class="lx-tr ${set.trFuri === false ? "nofuri" : ""} ${set.trEn ? "showen" : ""}">${d.lines.map((l, i) => `<button class="lx-tl" data-l="${i}"><b>${esc(whoName(l[0]))}</b><span class="jp" lang="ja">${ruby(l[1])}</span>${l[2] ? `<span class="en">${esc(l[2])}</span>` : ""}<i aria-hidden="true">▶</i></button>`).join("")}</div>
+      <p class="lx-note" style="margin-top:6px">Tap a line to hear just that line.</p>`;
+  }
+  function wireScript(d) {
+    $("#card").querySelectorAll(".lx-tl").forEach(b => b.onclick = () => playDlg(d, !!A.S.set.trSlow, +b.dataset.l));
+    $("#card").querySelectorAll("[data-tr]").forEach(c => c.onchange = () => {
+      A.S.set[c.dataset.tr] = c.checked; A.save(["meta"]);
+      $("#card").querySelectorAll(".lx-tr").forEach(t => { t.classList.toggle("nofuri", A.S.set.trFuri === false); t.classList.toggle("showen", !!A.S.set.trEn); });
+    });
+    const det = $("#lx-peek"); if (det) det.addEventListener("toggle", () => { if (det.open) R.qs[R.i].peek = 1; });
   }
   function qDlg(di) {
     const d = DLG[di];
@@ -893,19 +932,20 @@
   }
   function dlgHTML(q) {
     const d = q.d, answered = q.pick !== undefined, ok = answered && q.opts[q.pick].ok;
-    const who = s => s === "男" ? "Man" : s === "女" ? "Woman" : s;
-    const script = `<div class="lx-ex" style="margin:8px 0">${d.lines.map(l => `<p class="jp" style="margin:4px 0"><b style="font-size:14px;color:var(--mute)">${who(l[0])}</b> ${ruby(l[1])}</p>`).join("")}</div>`;
+    const script = scriptHTML(d);
     const fb = !answered ? "" : `<div class="lx-fb ${ok ? "ok" : "no"}"><h3>${ok ? "正解！ Correct" : "Not quite"}</h3>
       ${ok ? "" : d.jp ? `<span class="lab">The answer is「${ruby(d.o[d.a])}」</span>` : `<span class="lab">Why “${esc(q.opts[q.pick].h)}” is wrong</span><p>${esc(d.x[q.opts[q.pick].i])}</p><span class="lab">The answer is “${esc(d.o[d.a])}”</span>`}
-      <p>${esc(d.why)}</p><span class="lab">What they said</span>${script}
-      <button class="lx-play" id="lx-dl-play">▶ Play again</button><button class="lx-play" id="lx-dl-slow">Slow</button></div>${nextBtn()}`;
+      <p>${esc(d.why)}</p>${q.peek ? `<p class="lx-note">You opened the transcript for this one. Next time try two listens first, then peek.</p>` : ""}<span class="lab">What they said</span>
+      <button class="lx-play" id="lx-dl-play">▶ Play it all</button><button class="lx-play" id="lx-dl-slow">Slow</button>${script}</div>${nextBtn()}`;
     return `<span class="lx-kind">${q.retry ? "Try again · " : ""}Listening · ${esc(d.lv)}</span>
       <p class="lx-q" style="font-size:20px;line-height:1.8;margin-bottom:0" lang="ja">${ruby(d.qj)}</p><p class="lx-en">${esc(d.q)}</p>
-      ${answered ? "" : `<button class="lx-play lx-big" id="lx-dl-play">▶ Play the conversation</button><button class="lx-play" id="lx-dl-slow">Slow</button><p class="lx-note">Listen for the answer, then choose. You can play it as often as you like.</p>`}
+      ${answered ? "" : `<button class="lx-play lx-big" id="lx-dl-play">▶ Play the conversation</button><button class="lx-play" id="lx-dl-slow">Slow</button><p class="lx-note">Listen for the answer, then choose. You can play it as often as you like.</p>
+      <details class="lx-peek" id="lx-peek" ${q.peek ? "open" : ""}><summary>Stuck? Show the transcript</summary>${script}</details>`}
       <div class="lx-opts" style="margin-top:8px">${q.opts.map((o, i) => `<button class="lx-opt ${d.jp ? "" : "en"} ${answered ? (o.ok ? "is" : i === q.pick ? "no" : "") : ""}" data-o="${i}" ${answered ? "disabled" : ""} ${d.jp ? 'lang="ja"' : ""}><span class="k">${i + 1}</span><span>${d.jp ? ruby(o.h) : esc(o.h)}</span></button>`).join("")}</div>${fb}`;
   }
   function wireDlg(q) {
     $("#lx-dl-play").onclick = () => playDlg(q.d); $("#lx-dl-slow").onclick = () => playDlg(q.d, true);
+    wireScript(q.d);
     if (q.pick === undefined) $("#card").querySelectorAll("[data-o]").forEach(b => b.onclick = () => { q.pick = +b.dataset.o; answer(q, !!q.opts[q.pick].ok); });
     else wireNext();
   }
