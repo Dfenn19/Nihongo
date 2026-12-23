@@ -31,8 +31,14 @@
 .kj-look{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .kj-look span{border:1.5px solid var(--line);border-radius:10px;padding:4px 10px;font-size:15px}
 .kj-look b{font-size:22px;margin-right:6px}
-.kj-pad{position:relative;width:min(80vw,300px);aspect-ratio:1;margin:8px auto 6px;border:1.5px solid var(--ink);border-radius:16px;background:var(--bg);touch-action:none;background-image:linear-gradient(var(--line),var(--line)),linear-gradient(var(--line),var(--line));background-size:1px 100%,100% 1px;background-position:center;background-repeat:no-repeat}
-.kj-pad canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:16px}
+.kj-pad{position:relative;width:min(100%,300px);aspect-ratio:1;margin:8px auto 6px;border:1.5px solid var(--ink);border-radius:16px;background:var(--bg);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:contain;background-image:linear-gradient(var(--line),var(--line)),linear-gradient(var(--line),var(--line));background-size:1px 100%,100% 1px;background-position:center;background-repeat:no-repeat}
+.kj-pad canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:16px;touch-action:none}
+.kj-tools{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0 0}
+.kj-tools .btn{min-height:48px}
+.kj-tools .btn[disabled]{opacity:.4}
+body.kj-writing{overscroll-behavior:none}
+body.kj-writing .main{padding-left:6px;padding-right:6px}
+body.kj-writing #card{padding-left:10px;padding-right:10px}
 .kj-pad svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .kj-pad svg path{fill:none;stroke:var(--shu);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
 .kj-cue{font-size:22px;font-weight:800;text-align:center;margin:4px 0 0}
@@ -158,6 +164,7 @@
     }
     if (!qs.length) { A.toast("No kanji to practise right now."); return; }
     KS = { qs, i: 0, right: 0, done: 0, xp: 0, graded: {} };
+    $("#main").classList.remove("two"); $("#side").innerHTML = "";
     A.focus(true); render();
   }
   function bar() {
@@ -165,6 +172,7 @@
     return `<div class="lx-bar"><button class="lx-x" id="kj-x" aria-label="Stop">✕</button><div class="lx-prog"><i style="width:${Math.round(100 * KS.i / n)}%"></i></div><span class="lx-combo">${Math.min(KS.i + 1, n)}/${n}</span></div>`;
   }
   function render() {
+    document.body.classList.remove("kj-writing"); penDown = false;
     const q = KS.qs[KS.i];
     if (!q) return finish();
     const k = byC(q.c);
@@ -210,24 +218,76 @@
     return `<span class="lx-kind">Write it${q.free ? "" : " from memory"}</span>
       <p class="kj-cue">“${esc(k.m)}”<small lang="ja">${esc([r.kun, r.on].filter(Boolean).join(" · "))}</small></p>
       <div class="kj-pad" id="kj-pad"><canvas id="kj-cv"></canvas>${q.shown ? strokeSVG(k) : ""}</div>
-      <p class="note" style="text-align:center">${q.shown ? `${k.s.length} strokes. Compare your shape and order with the red strokes.` : `Write it with your finger, ${k.s.length} strokes, then check.`}</p>
+      <div class="kj-tools">${q.shown ? `<button class="lx-play" id="kj-replay">▶ Draw it again</button>` : `<button class="btn" id="kj-show">Check</button>`}<button class="btn ghostb" id="kj-undo" aria-label="Undo last stroke">↶ Undo</button><button class="btn ghostb" id="kj-clear">Clear</button></div>
+      <p class="note" style="text-align:center;margin:6px 0 0">${q.shown ? `${k.s.length} strokes. Compare your shape and order with the red strokes.` : `${k.s.length} strokes. Write with a finger or stylus, then check.`}</p>
       ${q.shown ? `<div class="kj-hook"><small>${esc(k.p)}</small>${esc(k.h)}</div>` : ""}
-      <div class="row" style="justify-content:center">${q.shown ? `<button class="lx-play" id="kj-replay">▶ Draw it again</button>` : `<button class="btn" id="kj-show">Check</button>`}<button class="btn ghostb" id="kj-clear">Clear</button></div>
       ${q.shown ? (q.graded ? `<button class="lx-go next" id="kj-next">Continue →</button>` : `<p class="lx-ask" style="text-align:center;margin-top:12px">How did you do?</p><div class="grades">${[["again", "Couldn't"], ["hard", "Nearly"], ["good", "Got it"], ["easy", "Easy"]].map(([g, l]) => `<button data-g="${g}">${l}</button>`).join("")}</div>`) : ""}`;
+  }
+  // One touch draws at a time: the phone sees a capacitive stylus as a finger, so a resting palm or a second
+  // finger would otherwise draw too. Large contacts are treated as a palm and ignored.
+  const PALM = 34;                       // contact width or height in CSS px above which a touch counts as a palm
+  let penDown = false;
+  const isPalm = e => e.pointerType === "touch" && ((e.width || 0) > PALM || (e.height || 0) > PALM);
+  const contact = e => Math.max(e.width || 0, e.height || 0);
+  // While a stroke is in progress, nothing else on the page may scroll or zoom (a palm below the pad, say).
+  const block = e => { if (penDown) e.preventDefault(); };
+  document.addEventListener("touchmove", block, { passive: false });
+  document.addEventListener("touchstart", e => { if (penDown && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  // The pad is as big as fits: the full width, but short enough that the tools under it stay on screen.
+  function fitPad(pad) {
+    const par = pad.parentElement, cs = getComputedStyle(par), top = pad.getBoundingClientRect().top + window.scrollY;
+    const inner = par.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const below = 130, h = (window.visualViewport ? window.visualViewport.height : window.innerHeight);
+    const size = Math.max(Math.min(220, inner), Math.min(inner, h - top - below, 760));
+    pad.style.width = Math.floor(size) + "px";
   }
   function wireWrite(q, k) {
     const pad = $("#kj-pad"), cv = $("#kj-cv"), dpr = window.devicePixelRatio || 1;
-    const size = () => { const r = pad.getBoundingClientRect(); cv.width = r.width * dpr; cv.height = r.height * dpr; };
-    size();
+    document.body.classList.add("kj-writing");
     const g = cv.getContext("2d");
     const ink = getComputedStyle(document.body).color;
-    const redraw = () => { g.clearRect(0, 0, cv.width, cv.height); g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = ink; g.lineWidth = 7 * dpr; (q.lines || []).forEach(l => { g.beginPath(); l.forEach((p, i) => i ? g.lineTo(p[0] * cv.width, p[1] * cv.height) : g.moveTo(p[0] * cv.width, p[1] * cv.height)); if (l.length === 1) g.lineTo(l[0][0] * cv.width + .1, l[0][1] * cv.height); g.stroke(); }); };
-    q.lines = q.lines || []; redraw();
-    let cur = null;
-    const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
-    cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); cur = [pt(e)]; q.lines.push(cur); redraw(); };
-    cv.onpointermove = e => { if (!cur) return; cur.push(pt(e)); redraw(); };
-    cv.onpointerup = cv.onpointercancel = () => { cur = null; };
+    q.lines = q.lines || [];
+    let lw = 7;
+    const size = () => { fitPad(pad); const r = pad.getBoundingClientRect(); cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); lw = Math.max(5, r.width / 40); redraw(); };
+    const redraw = () => {
+      g.clearRect(0, 0, cv.width, cv.height); g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = ink; g.lineWidth = lw * dpr;
+      q.lines.forEach(l => { g.beginPath(); l.forEach((p, i) => i ? g.lineTo(p[0] * cv.width, p[1] * cv.height) : g.moveTo(p[0] * cv.width, p[1] * cv.height)); if (l.length === 1) g.lineTo(l[0][0] * cv.width + .1, l[0][1] * cv.height); g.stroke(); });
+      const u = $("#kj-undo"), c = $("#kj-clear"); if (u) u.disabled = !q.lines.length; if (c) c.disabled = !q.lines.length;
+    };
+    size();
+    let lastW = pad.parentElement.clientWidth;
+    if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!document.body.contains(pad)) return ro.disconnect(); const w = pad.parentElement.clientWidth; if (w !== lastW && !penDown) { lastW = w; size(); } }); ro.observe(pad.parentElement); }
+    window.addEventListener("resize", function onR() { if (!document.body.contains(pad)) return window.removeEventListener("resize", onR); if (!penDown) size(); });
+    let cur = null, active = null, startT = 0, startSize = 0;
+    const pt = e => { const r = cv.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; };
+    const begin = e => { active = e.pointerId; penDown = true; startT = performance.now(); startSize = contact(e); try { cv.setPointerCapture(e.pointerId); } catch (x) {} cur = [pt(e)]; q.lines.push(cur); redraw(); };
+    const end = e => { if (e && e.pointerId !== active) return; active = null; cur = null; penDown = false; };
+    const drop = () => { if (cur) { const i = q.lines.lastIndexOf(cur); if (i >= 0) q.lines.splice(i, 1); } end(); redraw(); };
+    cv.onpointerdown = e => {
+      e.preventDefault();
+      if (e.button > 0 || isPalm(e)) return;
+      if (active !== null) {
+        // A second touch right after a stroke starts: if it's clearly the smaller contact, the first was a palm.
+        if (cur && cur.length < 6 && performance.now() - startT < 250 && startSize && contact(e) && contact(e) < startSize * .6) { drop(); begin(e); }
+        return;
+      }
+      begin(e);
+    };
+    cv.onpointermove = e => {
+      if (e.pointerId !== active || !cur) return;
+      e.preventDefault();
+      if (isPalm(e) && cur.length < 8) return drop();    // the contact grew: a palm landing, not a pen
+      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+      (evs.length ? evs : [e]).forEach(x => cur.push(pt(x)));
+      redraw();
+    };
+    cv.onpointerup = e => end(e);
+    cv.onpointercancel = e => { if (e.pointerId === active && cur && cur.length < 3) drop(); else end(e); };
+    cv.onlostpointercapture = e => end(e);
+    cv.oncontextmenu = e => e.preventDefault();
+    pad.addEventListener("touchstart", e => e.preventDefault(), { passive: false });
+    pad.addEventListener("touchmove", e => e.preventDefault(), { passive: false });
+    $("#kj-undo").onclick = () => { q.lines.pop(); redraw(); };
     $("#kj-clear").onclick = () => { q.lines = []; redraw(); };
     const sh = $("#kj-show"); if (sh) sh.onclick = () => { q.shown = 1; render(); setTimeout(() => animate($("#kj-pad svg"), 60), 60); };
     const rp = $("#kj-replay"); if (rp) rp.onclick = () => animate($("#kj-pad svg"), 60);
@@ -237,7 +297,7 @@
   }
 
   function finish(early) {
-    const s = KS; KS = null; A.focus(false);
+    const s = KS; KS = null; A.focus(false); penDown = false; document.body.classList.remove("kj-writing");
     if (!s || (!s.done && early)) return A.route === "kanji" ? home() : A.back();
     const pct = s.done ? Math.round(100 * s.right / s.done) : 0;
     if (A.planEvent) A.planEvent({ type: "kanji" });
@@ -248,6 +308,6 @@
     $("#kj-home").onclick = () => { A.setRoute("kanji"); home(); };
     $("#kj-done").onclick = () => A.back();
   }
-  function stop() { KS = null; }
+  function stop() { KS = null; penDown = false; document.body.classList.remove("kj-writing"); }
   window.KANJI = { open, summary, stop, _load: load, look: c => { const k = KD && byC(c); return k ? k.l : []; } };
 })();
