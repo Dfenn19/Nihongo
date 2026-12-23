@@ -39,10 +39,28 @@
     [/掛け/g, "かけ"], [/付い/g, "つい"], [/遣っ/g, "やっ"], [/中々/g, "なかなか"], [/是非/g, "ぜひ"],
     [/余り/g, "あまり"], [/迚も/g, "とても"], [/少しも/g, "すこしも"], [/直ぐ/g, "すぐ"]
   ];
-  function normRec(s) {
+  // Kanji numerals become digits (十二時 → 12時), on both sides, so either way of writing a number matches.
+  const KD = { "〇": 0, "零": 0, "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9 }, KM = { "十": 10, "百": 100, "千": 1000 };
+  function kNum(run) {
+    if (/^[0-9]+$/.test(run)) return run;
+    let total = 0, sec = 0, cur = 0, digits = true;
+    for (const ch of run) if (!(ch in KD)) digits = false;
+    if (digits && run.length > 1) return run.split("").map(c => KD[c]).join("");   // 二〇二六 → 2026
+    for (const ch of run) {
+      if (/[0-9]/.test(ch)) cur = cur * 10 + +ch;
+      else if (ch in KD) cur = KD[ch];
+      else if (ch in KM) { sec += (cur || 1) * KM[ch]; cur = 0; }
+      else if (ch === "万") { total += ((sec + cur) || 1) * 10000; sec = 0; cur = 0; }
+    }
+    return String(total + sec + cur);
+  }
+  const numK = s => s.replace(/[0-9〇零一二三四五六七八九十百千万]+/g, r => /[〇零一二三四五六七八九十百千万]/.test(r) ? kNum(r) : r);
+  // A rewrite is skipped when the target itself uses that kanji (時間, 仕事, 10分かかります).
+  function normRec(s, target) {
     s = wide(String(s)).replace(PUNCT, "");
-    for (const [re, to] of ALIAS) s = s.replace(re, to);
-    return toHira(s);
+    const tp = target ? wide(plain(target)).replace(PUNCT, "") : "";
+    for (const [re, to] of ALIAS) { if (tp) { re.lastIndex = 0; if (re.test(tp)) { re.lastIndex = 0; continue; } re.lastIndex = 0; } s = s.replace(re, to); }
+    return toHira(numK(s));
   }
 
   // Units the answer is matched against: a furigana block may be said as kanji or kana.
@@ -50,10 +68,10 @@
     const u = [];
     for (const p of parse(target)) {
       if (p.r) {
-        const k = toHira(wide(p.t)), r = toHira(p.r);
+        const k = toHira(numK(wide(p.t))), r = toHira(p.r);
         u.push({ t: p.t, r: p.r, alts: [k, r], w: r.length });
       } else {
-        for (const ch of p.t) {
+        for (const ch of numK(p.t)) {
           const n = toHira(wide(ch));
           if (PUNCT.test(ch)) { PUNCT.lastIndex = 0; u.push({ t: ch, alts: [], w: 0, punct: true }); continue; }
           PUNCT.lastIndex = 0;
@@ -66,7 +84,7 @@
 
   // Edit-distance alignment between what was said/typed and the target.
   function check(said, target) {
-    const R = normRec(said), U = units(target);
+    const R = normRec(said, target), U = units(target);
     const n = R.length, m = U.length, INF = 1e9;
     const dp = Array.from({ length: n + 1 }, () => new Float64Array(m + 1).fill(INF));
     const bk = Array.from({ length: n + 1 }, () => new Array(m + 1));
