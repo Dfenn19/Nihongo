@@ -299,7 +299,10 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const ruby = s => `<span lang="ja">${JP.parse(s).map(p => p.r ? `<ruby>${esc(p.t)}<rt>${esc(p.r)}</rt></ruby>` : esc(p.t)).join("")}</span>`;
 const speakText = s => JP.plain(s).replace(/\s+/g, "");
 // For the phone's voice: single kanji (町, 方, 人, 日…) can be read several ways, so send their furigana reading instead.
-const voiceText = s => JP.parse(s).map(p => p.r && /^[\u3005\u4e00-\u9fff]$/.test(p.t) ? p.r : p.t).join("").replace(/\s+/g, "");
+// Only kanji that are genuinely read different ways on their own (町 まち/ちょう, 方 かた/ほう…) are swapped for their
+// reading. Swapping every kanji made sentences all kana (はこのなかに…), which the voice can split wrongly (は＋この).
+const AMBIG = new Set("町方人日何今後間家上下生行分月年時前中後明主体外".split(""));
+const voiceText = s => JP.parse(s).map(p => p.r && p.t.length === 1 && AMBIG.has(p.t) ? p.r : p.t).join("").replace(/\s+/g, "");
 const FORMS = [["masu","polite (〜ます)"],["neg","polite negative (〜ません)"],["past","polite past (〜ました)"],["pneg","polite past negative (〜ませんでした)"],["plneg","plain negative (ない-form)"],["ppast","plain past (た-form)"],["ppneg","plain past negative (〜なかった)"],["te","て-form"],["pot","potential (can …)"],["vol","volitional (let's …)"],["ba","conditional (〜ば)"],["imp","imperative (command)"],["pas","passive (〜られる)"],["cau","causative (make / let …)"]];
 const FL = Object.fromEntries(FORMS);
 const KINDS = {g:"Grammar", v:"Verbs", p:"Phrases", d:"Listening", w:"N5 words", k:"N5 kanji"};
@@ -594,6 +597,8 @@ window.addEventListener("popstate", e => {
 });
 function focus(on){
   document.body.classList.toggle("focus", !!on);
+  // Sessions other than card reviews bring no side panel, so the screen underneath's (Today's week) mustn't linger.
+  if (on && !sess) { $("#side").innerHTML = ""; $("#main").classList.remove("two"); }
   if (on && !(history.state && history.state.s)) history.pushState({r: route, s: 1}, "");
   if (!on && history.state && history.state.s) { ignorePop = true; history.back(); }
 }
@@ -1474,7 +1479,7 @@ function renderQuiz(){
 
 // ---------- standalone extras, backup ----------
 const STANDALONE = !!window.APP_STANDALONE;
-const APP_VERSION = "24 Dec, stylus-friendly writing pad";
+const APP_VERSION = "24 Dec, clearer phone-voice readings";
 const RECORD = STANDALONE && !!(navigator.mediaDevices && window.MediaRecorder);
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
