@@ -784,9 +784,9 @@ function renderPractice(){
 }
 function promptHTML(){
   const c = cur;
-  if (c.kind === "g") return `<div class="meta"><span class="chip k">Grammar · lesson ${c.p.l}</span><span class="chip" lang="ja">${esc(JP.plain(c.p.t))}</span></div><p class="ask">${esc(c.en)}</p><p class="hint">Say it in Japanese using <b lang="ja">${esc(JP.plain(c.p.t))}</b>.</p>`;
+  if (c.kind === "g") { const pol = isPolite(c.target); return `<div class="meta"><span class="chip k">Grammar · lesson ${c.p.l}</span><span class="chip" lang="ja">${esc(JP.plain(c.p.t))}</span><span class="chip">${pol ? "polite: 〜ます / 〜です" : "plain form"}</span></div><p class="ask">${esc(c.en)}</p><p class="hint">Say it in Japanese using <b lang="ja">${esc(JP.plain(c.p.t))}</b>${pol ? "" : ", in the plain (casual) form"}.</p>`; }
   if (c.kind === "v") return `<div class="meta"><span class="chip k">Verb · ${esc(c.v[2].split("·")[0].trim())}</span></div><p class="askjp">${ruby(c.v[0])}<span class="arrow">→</span></p><p class="form">${esc(FL[c.f])}</p><p class="hint">${esc(c.v[1])}</p>`;
-  if (c.kind === "p") return `<div class="meta"><span class="chip k">From your Anki deck</span><span class="chip">${esc(JP.plain(c.ph[0]).replace(/<br>/g," / "))}</span></div><p class="ask">${esc(c.en)}</p><p class="hint">Say the Japanese phrase.</p>`;
+  if (c.kind === "p") return `<div class="meta"><span class="chip k">From your Anki deck</span><span class="chip">${esc(JP.plain(c.ph[0]).replace(/<br>/g," / "))}</span></div><p class="ask">${esc(c.en)}</p><p class="hint">Say the Japanese phrase${isPolite(c.target) ? "" : " in the dictionary form (〜る / 〜う), as your Anki card lists it"}.</p>`;
   if (c.kind === "w") return `<div class="meta"><span class="chip k">N5 word</span></div><p class="ask">${esc(c.en)}</p><p class="hint">Say the Japanese word.</p>`;
   if (c.kind === "k") return `<div class="meta"><span class="chip k">N5 kanji · ${esc(c.kj[0])}</span></div><p class="askjp">${esc(JP.plain(c.target))}</p><p class="hint">Say or type the reading.</p>`;
   return `<div class="meta"><span class="chip k">Listening</span></div><p class="ask">Listen, then type or say what you heard.</p><div class="listen"><button class="big" data-say="n">▶ Play</button><button class="big alt" data-say="s">Slow</button></div>`;
@@ -818,11 +818,57 @@ function micClick(){
     if (code === "unavailable" || code === "not_granted") b.hidden = true;
   });
 }
+// ---------- polite or plain ending ----------
+// Grammar sentences end politely (〜ます/〜です); Anki phrases are listed in the dictionary form. When the only
+// difference is that last verb or adjective, the other style is accepted too, unless the style is the lesson's point.
+const POLITE_END = /(です|ます|ました|ません|ましょう|ませんか|でした|ください|ませんでした|でしょう)(か|ね|よ|よね)?[。？！?!\s]*$/;
+const isPolite = t => POLITE_END.test(JP.plain(t));
+const POLITE_POINT = /ませんか|ましょう|ください|^Vます|じゃありません|^N1はN2です|〜ですか/;
+let STYLE = null;
+function stylePairs(){
+  if (STYLE) return STYLE;
+  const p = [];
+  V.forEach(v => { const f = v[3] || {}; [[v[0], f.masu], [f.ppast, f.past], [f.plneg, f.neg], [f.ppneg, f.pneg], [f.vol, f.masu && f.masu.replace(/ます$/, "ましょう")]].forEach(([a, b]) => { if (a && b && /\[/.test(b)) p.push([a, b]); }); });
+  p.push(["する", "します"], ["した", "しました"], ["しない", "しません"], ["しなかった", "しませんでした"], ["しよう", "しましょう"], ["来[く]る", "来[き]ます"], ["来[き]た", "来[き]ました"], ["来[こ]ない", "来[き]ません"], ["ある", "あります"], ["あった", "ありました"], ["ない", "ありません"], ["なかった", "ありませんでした"], ["て", "て ください"], ["て", "てください"], ["で", "で ください"], ["で", "でください"], ["ないで", "ないで ください"], ["だろう", "でしょう"], ["できる", "できます"], ["できない", "できません"], ["できた", "できました"], ["できなかった", "できませんでした"]);
+  ["て", "で", "が", "に", "は", "も", " "].forEach(x => p.push([x + "いる", x + "います"], [x + "いた", x + "いました"], [x + "いない", x + "いません"]));
+  const ADJ = [["かった", "かったです"], ["くない", "くないです"], ["くなかった", "くなかったです"], ["だった", "でした"], ["じゃない", "じゃありません"], ["い", "いです"]];
+  ADJ.forEach(x => p.push(x));
+  p.sort((a, b) => b[1].length - a[1].length || b[0].length - a[0].length);
+  return (STYLE = p);
+}
+function styleAlt(target, toPlain){
+  if (/ございます/.test(target)) return null;
+  const m = target.match(/^([\s\S]*?)((?:か|ね|よ|よね)?[。？！?!\s]*)$/); if (!m) return null;
+  let body = m[1], tail = m[2];
+  if (toPlain) tail = tail.replace(/^か/, "");
+  for (const [pl, po] of stylePairs()) {
+    const [from, to] = toPlain ? [po, pl] : [pl, po];
+    if (body.endsWith(from)) return body.slice(0, -from.length) + to + tail;
+  }
+  if (toPlain) {
+    // Verbs not in your Anki deck: 〜eます is always ichidan (〜る); 〜iます is usually godan (書きます → 書く).
+    const I = "いきしちにひみりぎじびぴ", U = "うくすつぬふむるぐずぶぷ", A = "わかさたなはまらがざばぱ";
+    let mm;
+    if ((mm = body.match(/([えけせてねへめれげぜべぺ])ます$/))) return body.replace(/ます$/, "る") + tail;
+    if ((mm = body.match(/([えけせてねへめれげぜべぺ])ません$/))) return body.replace(/ません$/, "ない") + tail;
+    if ((mm = body.match(/([えけせてねへめれげぜべぺ])ました$/))) return body.replace(/ました$/, "た") + tail;
+    if ((mm = body.match(/([いきしちにひみりぎじびぴ])ます$/))) return body.slice(0, -3) + U[I.indexOf(mm[1])] + tail;
+    if ((mm = body.match(/([いきしちにひみりぎじびぴ])ません$/))) return body.slice(0, -4) + A[I.indexOf(mm[1])] + "ない" + tail;
+    if (/です$/.test(body)) return body.replace(/です$/, "だ") + tail;
+  }
+  return null;
+}
 async function doCheck(giveUp){
   if (answered) return;
   if (dict && dict.active()) { try { await dict.stop(); } catch(e){} }
   const said = giveUp ? "" : $("#ans").value.trim();
-  const r = JP.check(said, cur.target);
+  let r = JP.check(said, cur.target), styleNote = "";
+  if (!giveUp && said && r.score < .95 && (cur.kind === "g" || cur.kind === "p")) {
+    // Not when the polite form is the lesson's point (〜ませんか, 〜ましょう, 〜てください, 〜ます form itself).
+    const politePoint = cur.kind === "g" && POLITE_POINT.test(JP.plain(cur.p.t));
+    const polite = isPolite(cur.target), alt = cur.kind === "g" ? (polite && !politePoint ? styleAlt(cur.target, true) : null) : (!polite ? styleAlt(cur.target, false) : null);
+    if (alt) { const r2 = JP.check(said, alt); if (r2.score >= .95 && r2.score > r.score) { r = Object.assign({}, r, {score: r2.score, marks: r.marks.map(() => "ok")}); styleNote = cur.kind === "g" ? "Right, in the plain form. This card's answer ends politely (〜ます/〜です), the style these sentences use, so it's worth saying it that way too." : "Right, in the polite ます form. Your Anki card lists the dictionary form, shown here."; } }
+  }
   answered = r;
   const lvl = r.score >= .95 ? "ok" : r.score >= .75 ? "close" : "miss";
   const stamp = giveUp ? `<div class="stamp miss" style="font-size:20px">答え<small>answer</small></div>` : lvl === "ok" ? `<div class="stamp ok">正解<small>correct</small></div>` : lvl === "close" ? `<div class="stamp close">おしい<small>close</small></div>` : `<div class="stamp miss">✕<small>not yet</small></div>`;
@@ -835,7 +881,7 @@ async function doCheck(giveUp){
   const en = cur.kind === "v" ? `${esc(FL[cur.f])} of ${esc(JP.plain(cur.v[0]))}` : esc(cur.en);
   $("#res").innerHTML = `<div class="res"><div><p class="ans ${S.set.furi?"":"nofuri"}">${ans}</p><p class="en">${en}</p>
     <p><button class="play" data-a="n">▶ Hear it</button><button class="play" data-a="s">Slow</button>${RECORD ? `<button class="play" id="recb">● Record yourself</button><button class="play" id="cmpb" hidden>▶ Native, then you</button>` : ""}</p>
-    ${said ? `<p class="heard">You said: <b>${esc(said)}</b></p>` : ""}</div>${stamp}
+    ${said ? `<p class="heard">You said: <b>${esc(said)}</b></p>` : ""}${styleNote ? `<p class="note" style="margin-top:6px">${esc(styleNote)}</p>` : ""}</div>${stamp}
     <div class="grades">${[["again","Missed"],["hard","Hard"],["good","Got it"],["easy","Easy"]].map(([g,l]) => `<button data-g="${g}" class="${g===sug?"sug":""}">${l}<small>${lab(g)}</small></button>`).join("")}</div></div>`;
   document.querySelectorAll("[data-a]").forEach(b => b.onclick = () => speak(cur.target, b.dataset.a === "s"));
   document.querySelectorAll("[data-g]").forEach(b => b.onclick = () => gradeIt(b.dataset.g));
@@ -1428,7 +1474,7 @@ function renderQuiz(){
 
 // ---------- standalone extras, backup ----------
 const STANDALONE = !!window.APP_STANDALONE;
-const APP_VERSION = "24 Dec, kanji numbers accepted";
+const APP_VERSION = "24 Dec, polite or plain endings";
 const RECORD = STANDALONE && !!(navigator.mediaDevices && window.MediaRecorder);
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
