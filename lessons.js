@@ -918,7 +918,7 @@
   function scriptHTML(d) {
     const set = A.S.set, en = d.lines.some(l => l[2]);
     return `<div class="lx-trtools"><label><input type="checkbox" data-tr="trFuri" ${set.trFuri !== false ? "checked" : ""}> Furigana</label>${en ? `<label><input type="checkbox" data-tr="trEn" ${set.trEn ? "checked" : ""}> English</label>` : ""}<label><input type="checkbox" data-tr="trSlow" ${set.trSlow ? "checked" : ""}> Slow</label></div>
-      <div class="lx-tr ${set.trFuri === false ? "nofuri" : ""} ${set.trEn ? "showen" : ""}">${d.lines.map((l, i) => `<button class="lx-tl" data-l="${i}"><b>${esc(whoName(l[0]))}</b><span class="jp" lang="ja">${ruby(l[1])}</span>${l[2] ? `<span class="en">${esc(l[2])}</span>` : ""}<i aria-hidden="true">▶</i></button>`).join("")}</div>
+      <div class="lx-tr ${set.trFuri === false ? "nofuri" : ""} ${set.trEn ? "showen" : ""}">${d.lines.map((l, i) => `<button class="lx-tl" data-l="${i}"><b class="who ${l[0] === "女" ? "w" : l[0] === "男" ? "m" : "o"}">${esc(whoName(l[0]))}</b><span class="jp" lang="ja">${ruby(l[1])}</span>${l[2] ? `<span class="en">${esc(l[2])}</span>` : ""}<i aria-hidden="true">▶</i></button>`).join("")}</div>
       <p class="lx-note" style="margin-top:6px">Tap a line to hear just that line.</p>`;
   }
   function wireScript(d) {

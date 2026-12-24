@@ -3,26 +3,66 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#d8392a">
+<meta name="theme-color" content="#0b7a43">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script>window.APP_STANDALONE = true;</script>
 <title>Japanese Speaking Practice</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600;700&family=BIZ+UDPGothic:wght@400;700&display=swap">
+<script>
+// Light by day, dark by night. "auto" follows sunrise and sunset in Melbourne (or 7 am to 7 pm elsewhere); "system" follows the phone.
+(function(){
+  var rad = Math.PI / 180;
+  function sunTimes(date, lat, lng){
+    var J1970 = 2440588, J2000 = 2451545, day = 864e5, lw = -lng / 360;
+    var d = date.valueOf() / day - 0.5 + J1970 - J2000, n = Math.round(d - 0.0009 - lw), ds = 0.0009 + lw + n;
+    var M = rad * (357.5291 + 0.98560028 * ds), C = rad * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
+    var L = M + C + rad * 102.9372 + Math.PI, dec = Math.asin(Math.sin(rad * 23.4397) * Math.sin(L));
+    var noon = J2000 + ds + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L), phi = lat * rad;
+    var w = Math.acos((Math.sin(-0.833 * rad) - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec)));
+    var set = J2000 + 0.0009 + w / (2 * Math.PI) + lw + n + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L), rise = noon - (set - noon);
+    return {rise: new Date((rise + 0.5 - J1970) * day), set: new Date((set + 0.5 - J1970) * day)};
+  }
+  function today(){
+    var now = new Date(), tz = "";
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch(e){}
+    if (/^Australia\/(Melbourne|Victoria|Hobart|Canberra|Sydney|ACT|NSW)$/.test(tz)) return sunTimes(new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12), -37.81, 144.96);
+    var a = new Date(now), b = new Date(now); a.setHours(7, 0, 0, 0); b.setHours(19, 0, 0, 0); return {rise: a, set: b, fixed: true};
+  }
+  function mode(){ try { return localStorage.getItem("jp-theme") || "auto"; } catch(e){ return "auto"; } }
+  var mq = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
+  function apply(){
+    var m = mode(), d;
+    if (m === "light" || m === "dark") d = m;
+    else if (m === "system") d = mq && mq.matches ? "dark" : "light";
+    else { var t = today(), now = new Date(); d = now >= t.rise && now < t.set ? "light" : "dark"; }
+    var r = document.documentElement; if (r.dataset.theme !== d) r.dataset.theme = d;
+    var mt = document.querySelector('meta[name="theme-color"]'); if (mt) mt.content = d === "dark" ? "#0d0f12" : "#0b7a43";
+    return d;
+  }
+  window.THEME = {apply: apply, mode: mode, times: today, set: function(m){ try { localStorage.setItem("jp-theme", m); } catch(e){} return apply(); }};
+  apply();
+  setInterval(apply, 60000);
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) apply(); });
+  if (mq && mq.addEventListener) mq.addEventListener("change", apply);
+})();
+</script>
 <style>
-/* VOICE everyday study tool: calm, focused, a little warm
+/* THEME Train line: JR-style station signage. Green line colour, orange for "next stop" and marks, amber split-flap boards.
+   TYPE Hind (Latin, a free Frutiger stand-in) + BIZ UDPGothic (Japanese, Morisawa gothic in the Shin Go style).
+   Older notes: VOICE everyday study tool: calm, focused, a little warm
    IDEA a teacher's marked practice sheet: manuscript-paper answer box, red hanko stamp for the verdict
    PICTURE the live practice card itself, large: prompt, answer squares, stamp
    COLOUR white paper, sumi ink, shu vermilion for marks, ai indigo for actions; night = indigo ink
    TYPE Zen Kaku Gothic New throughout, 900 for the big Japanese
    LAYOUT laptop/unfolded: card left, notes panel right; phone: title, tabs, card, notes below */
-:root{color-scheme:light dark;--c1:light-dark(#3d5ccc,#7088e6);--c2:light-dark(#d8392a,#e8553f);--bg:light-dark(#ffffff,#121426);--ink:light-dark(#1b1b22,#ecebf4);--mute:light-dark(#62616d,#a3a2b8);--line:light-dark(#e4e2ea,#2a2d48);--panel:light-dark(#f6f5f9,#1a1d35);--shu:light-dark(#d8392a,#ff6a55);--shu-soft:light-dark(#fde9e5,#3a1f27);--ai:light-dark(#2742a8,#8ea6ff);--ai-soft:light-dark(#e8ecfb,#1f2852);--ok:light-dark(#1f7a4d,#5fd39a)}
+:root{color-scheme:light dark;--c1:light-dark(#0b7a43,#4fd18b);--c2:light-dark(#c4410b,#ff8a4c);--bg:light-dark(#ffffff,#171a1f);--page:light-dark(#f4f5f7,#0d0f12);--ink:light-dark(#111418,#eef1f4);--mute:light-dark(#4d535a,#b3bac2);--line:light-dark(#e3e6ea,#2c3239);--panel:light-dark(#f4f5f7,#1f2329);--shu:light-dark(#c4410b,#ff8a4c);--shu-soft:light-dark(#fff1e8,#3a1b0b);--ai:light-dark(#0b7a43,#3fcf80);--ai-soft:light-dark(#e2f5ea,#10301e);--ok:light-dark(#0b7a43,#4fd18b);--on-ai:light-dark(#ffffff,#04170c);--board:light-dark(#16191d,#07080a);--flap:light-dark(#262b31,#1b1f24);--amber:#ffb000;--jp:"BIZ UDPGothic","Hiragino Sans","Noto Sans JP",sans-serif;--lat:"Hind",system-ui,sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Hind","BIZ UDPGothic","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--ai);outline-offset:2px}
@@ -76,7 +116,7 @@ body.focus{padding-bottom:0;padding-left:0}
 </style>
 <header class="top" id="top">
   <div class="tb">
-    <button class="brand" data-go="today" aria-label="Today">日本語<span>練習</span></button>
+    <button class="brand" data-go="today" aria-label="Today"><i class="lg" aria-hidden="true"></i>日本語<span>練習</span></button>
     <div class="tbstat" id="tbstat"></div>
     <button class="icon" data-go="settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
@@ -291,6 +331,162 @@ button.opt{background:var(--bg);text-align:left;width:100%}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 </style>
 
+<style id="rail">
+/* ---------- Train line theme: goes last so it wins over the older styles ---------- */
+body{background:var(--page)}
+:lang(ja),[lang=ja],ruby,.askjp,.ans,.jp,.qjp,.qbig,.kj-qk,.kj-t,.kj-opt-k,.lx-q,.lx-tok,.lx-opt,.passage,.exs .jp,.pane .pat{font-family:var(--jp)}
+h1,h2,h3,b,strong,.h1{letter-spacing:-.005em}
+.h1{font-weight:700}
+.top{background:color-mix(in srgb,var(--bg) 94%,transparent);border-bottom:3px solid var(--ai)}
+.brand{font-family:var(--jp);font-weight:700;font-size:20px;align-items:center;gap:8px}
+.brand .lg{width:24px;height:24px;border-radius:50%;border:5px solid var(--ai);flex:none;box-sizing:border-box;position:relative}
+.brand .lg::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--ai)}
+.brand span{color:var(--ai);font-size:20px}
+.tbstat span{background:transparent;padding:4px 6px;font-size:15px}
+.nav{background:var(--bg)}
+.nav button{font-weight:600;font-size:12.5px}
+.nav button[aria-current=page]{color:var(--ai)}
+.nav button[aria-current=page] .ni{background:var(--ai);color:var(--on-ai)}
+.nav .badge{background:var(--shu);font-family:var(--lat)}
+body:not(.focus) #card{background:transparent}
+.card{border-color:var(--line);border-width:1.5px}
+body.focus{background:var(--bg)}
+/* signage labels: small caps-style tracking */
+.rl-bl small,.rl-br small,.rl-dl,.nx,.planh small,.pane h3,.lx-sec,.hst span{letter-spacing:.06em}
+/* ---- Today: split-flap board ---- */
+.hero.rl-hero{background:transparent;padding:0;border-radius:0}
+.rl-board{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;background:var(--board);color:#fff;border-radius:14px;padding:14px 16px 12px}
+.rl-bl small,.rl-br small{display:block;font-size:11.5px;font-weight:700;text-transform:uppercase;color:#c9ced4}
+.rl-br small{color:var(--amber)}.rl-br small.ok{color:#3ddc84}
+.rl-flaps{display:flex;align-items:center;gap:3px;margin:6px 0 2px;font-family:var(--lat);font-weight:700;font-variant-numeric:tabular-nums}
+.rl-flaps i{font-style:normal;display:grid;place-items:center;width:30px;height:42px;border-radius:5px;background:var(--flap);color:var(--amber);font-size:30px;line-height:1;position:relative;padding-top:4px}
+.rl-flaps i::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(0,0,0,.65)}
+.rl-flaps em{font-style:normal;color:#8b939c;font-size:26px;margin:0 3px}
+.rl-bl>span{font-size:13px;color:#c9ced4}
+.rl-br{text-align:right;align-self:center}
+.rl-br p{margin:2px 0 0;font-size:14px;color:#c9ced4}.rl-br b{font-size:22px;color:#fff;font-variant-numeric:tabular-nums;margin-right:2px}
+.rl-br .rl-fz{font-size:12px}
+.rl-meter{grid-column:1/-1;display:grid;grid-template-columns:repeat(10,1fr);gap:3px;margin-top:4px}
+.rl-meter i{height:5px;border-radius:2px;background:#2b3036}.rl-meter i.on{background:var(--amber)}
+/* destination sign */
+.rl-dest{margin-top:10px;border:1.5px solid var(--line);border-radius:14px;background:var(--bg);overflow:hidden}
+.rl-dh{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:3px solid var(--ai)}
+.rl-dest.behind .rl-dh{border-color:var(--shu)}
+.rl-k{font-family:var(--jp);font-weight:700;font-size:13px;background:var(--ink);color:var(--bg);border-radius:4px;padding:1px 6px}
+.rl-dl{font-size:12px;font-weight:700;text-transform:uppercase;color:var(--mute)}
+.rl-dh b{margin-left:auto;font-size:17px;white-space:nowrap}.rl-dh em{font-style:normal;color:var(--shu)}
+.rl-dest p{margin:0;padding:8px 12px 10px;font-size:14.5px;line-height:1.45}
+.rl-dest.ok p b{color:var(--ok)}.rl-dest.behind p b{color:var(--shu)}
+/* start button */
+.start{display:flex;align-items:center;gap:12px;border-radius:14px;padding:14px 16px;margin-top:10px;background:var(--ai);color:var(--on-ai);box-shadow:0 3px 0 color-mix(in srgb,var(--ai) 60%,#000)}
+.start .st-t{flex:1}.start b{font-size:20px}
+.st-go{flex:none;width:44px;height:44px;border-radius:50%;background:var(--board);display:grid;place-items:center}
+.st-go svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.start[disabled]{background:var(--bg)}
+/* plan as a line */
+.planh h2 small{font-family:var(--jp);font-size:13px;font-weight:400;color:var(--mute);margin-left:6px}
+.planh>span{color:var(--ai)}
+.planpg{height:6px}
+.plan.rl-line{list-style:none;margin:0;padding:0;position:relative;gap:0;border:1.5px solid var(--line);border-radius:14px;background:var(--bg);overflow:hidden}
+.rl-line::before{content:"";position:absolute;left:31px;top:24px;bottom:24px;width:4px;background:var(--ai);border-radius:2px}
+.rl-line .pl{border:0;border-radius:0;background:transparent;border-top:1px solid var(--line);min-height:60px;position:relative}
+.rl-line .pl:first-child{border-top:0}
+.rl-line .pl .ck{width:66px}
+.rl-line .pl .ck::before,.rl-line .pl .ck::after{display:none}
+.sb{position:relative;z-index:1;width:34px;height:38px;border-radius:7px;border:3px solid var(--ai);background:var(--bg);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--lat);font-weight:700;font-size:17px;line-height:1;font-size:16px}
+.sb small{font-size:9px;font-weight:700;color:var(--ai);margin-bottom:1px}
+.pl.done .sb{background:var(--ai);color:var(--on-ai)}.pl.done .sb small{color:var(--on-ai);opacity:.85}
+.pl.next{background:color-mix(in srgb,var(--shu) 7%,var(--bg))!important}
+.pl.next .sb{border-color:var(--shu);box-shadow:0 0 0 3px color-mix(in srgb,var(--shu) 25%,transparent)}.pl.next .sb small{color:var(--shu)}
+.rl-line .pl .pb{padding:10px 12px 10px 0;min-height:60px}
+.rl-line .pl.done .pb b{text-decoration:none;color:var(--ink)}
+.rl-line .pl .pb b{font-size:16.5px}
+.pl .tick{flex:none;width:26px;height:26px;border-radius:50%;background:var(--ok);display:grid;place-items:center}
+.pl .tick svg{width:16px;height:16px;fill:none;stroke:var(--on-ai);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.nx{flex:none;display:flex;flex-direction:column;align-items:center;background:var(--shu);color:#fff;border-radius:6px;padding:3px 7px;font-size:10px;font-weight:700;text-transform:uppercase;line-height:1.15}
+.nx [lang=ja]{font-size:12px;letter-spacing:0}
+.plan-all{background:var(--ai-soft);border-color:var(--ai)}
+/* this week as stations */
+.week{position:relative;gap:4px}
+.week::before{content:"";position:absolute;left:7%;right:7%;top:calc((100% - 18px) / 2);height:3px;background:var(--ai);opacity:.5}
+.wd i{position:relative;width:70%;border-radius:6px;border:2.5px solid var(--ai);background:var(--bg)}
+.wd i.c0{background:var(--bg)}
+.wd.fut i{border:2px dashed var(--line);background:var(--bg)}
+.wd.now i{border-color:var(--shu)}
+.wd span{font-weight:700}
+/* panes and cards */
+.side .pane{background:var(--bg);border:1.5px solid var(--line);border-radius:14px}
+.pane h2{font-size:20px}
+.pane h3{text-transform:uppercase;font-size:12.5px}
+.hubc,.qcard,.lx-cbtn,.lx-tile,.kj-t,.q,.opt,.lx-opt,.lx-tok,.lx-pts li{border-radius:12px}
+.hubc{background:var(--bg);border-left:5px solid var(--ai)}
+.hubc .gl{background:var(--ai);color:var(--on-ai);border-radius:8px;font-family:var(--jp)}
+.hubc.pri{background:var(--ai-soft)}
+.hubc .due{background:var(--shu);color:#fff}
+.qcard{background:var(--bg);border-left:5px solid var(--ai)}
+.tile{background:var(--bg);border:1.5px solid var(--line);border-radius:12px}
+.tile b{font-family:var(--lat);font-weight:700}
+.chip{background:var(--bg);color:var(--ai);border:1.5px solid var(--ai);border-radius:6px;padding:2px 9px}
+.chip.k{border-color:var(--shu);background:var(--bg);color:var(--shu)}
+.btn{border-radius:10px}
+.btn:not(.ghostb){background:var(--ai);border-color:var(--ai);color:var(--on-ai)}
+.btn.ghostb{background:var(--bg);border-color:var(--line)}
+.big{border-radius:10px;color:var(--on-ai)}
+.big.alt{background:var(--bg);color:var(--ai);border:1.5px solid var(--ai)}
+.play,.lx-play{background:var(--bg);color:var(--ai);border:1.5px solid var(--ai);border-radius:10px}
+.back,.lx-back{color:var(--ai)}
+/* session progress as a line with the train's position */
+.sbar .pg,.lx-prog{height:6px;overflow:visible;background:var(--line)}
+.sbar .pg i,.lx-prog i{position:relative;background:var(--ai);min-width:6px}
+.sbar .pg i::after,.lx-prog i::after{content:"";position:absolute;right:-9px;top:50%;width:18px;height:18px;transform:translateY(-50%);border:3px solid var(--shu);background:var(--bg);border-radius:5px;box-sizing:border-box}
+.sbar .ct{font-family:var(--lat);font-weight:600;color:var(--ink)}
+/* verdict: a station board instead of the hanko stamp */
+.stamp{transform:none;animation:rlflip .35s ease-out;border-radius:10px;border:0;background:var(--board);color:#fff;width:auto;min-width:84px;height:auto;padding:10px 12px;font-family:var(--jp);font-weight:700;font-size:24px}
+.stamp small{font-family:var(--lat);text-transform:uppercase;letter-spacing:.08em;color:#c9ced4}
+.stamp.ok{background:var(--board);color:var(--amber)}.stamp.ok small{color:#3ddc84}
+.stamp.close{border:0;color:var(--amber);font-size:20px}
+.stamp.miss{border:0;background:var(--panel);color:var(--mute);font-size:24px}
+@keyframes rlflip{from{transform:perspective(300px) rotateX(-80deg);opacity:0}}
+@media(max-width:600px){.stamp{width:auto;height:auto;font-size:20px}.stamp.miss{font-size:20px}}
+.res{border-top:3px solid var(--line)}
+.ans .x{color:var(--shu);text-decoration-color:var(--shu)}
+.grades button{border-radius:10px;background:var(--bg);font-family:var(--lat)}
+.grades button:first-child{border-color:var(--shu);color:var(--shu)}
+.grades button.sug{position:relative;background:var(--ai);border-color:var(--ai);color:var(--on-ai);box-shadow:0 0 0 3px color-mix(in srgb,var(--ai) 25%,transparent)}
+.grades button.sug small{color:var(--on-ai);opacity:.9}
+.grades button.sug::before{content:"Suggested";position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:var(--board);color:#fff;font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:1px 6px;border-radius:4px;white-space:nowrap}
+.mic{background:var(--shu)}
+.paper{border-radius:10px}
+.lx-go{background:var(--ai);color:var(--on-ai);border-radius:10px}
+.lx-go.next{background:var(--board);color:#fff}
+.lx-act{background:var(--ai);border-color:var(--ai);color:var(--on-ai);border-radius:12px}
+.lx-act.alt{background:var(--bg);color:var(--ink);border-color:var(--line);border-left:5px solid var(--ai)}
+.lx-kind{background:var(--bg);border:1.5px solid var(--ai);border-radius:6px}
+.lx-cbtn{border-left-width:5px}
+.lx-pill{background:var(--bg);border:1.5px solid var(--line);border-radius:8px}
+.lx-tile.now{border-color:var(--shu)}
+/* listening transcript: speaker plates like line badges */
+.lx-tl{border-radius:10px}
+.lx-tl b.who{justify-self:start;align-self:start;margin-top:5px;min-width:0;padding:2px 8px;border-radius:5px;font-size:11.5px;font-weight:700;color:#fff;background:#5b636c;letter-spacing:.02em}
+.lx-tl b.who.m{background:#1f5fae}.lx-tl b.who.w{background:#a8296a}
+.lx-tl.on{background:var(--board);border-color:var(--board);color:#fff}
+.lx-tl.on .en{color:#c9ced4}.lx-tl.on rt{color:#c9ced4}.lx-tl.on i{color:#3ddc84}
+.lx-peek{border-style:solid;border-radius:12px;background:var(--bg)}
+.lx-peek summary{color:var(--ink)}
+/* kanji: manuscript pad with station-board framing */
+.kj-pad{border:2px solid var(--ink);border-radius:12px;background-color:var(--bg);background-image:linear-gradient(90deg,transparent calc(50% - .5px),var(--line) calc(50% - .5px),var(--line) calc(50% + .5px),transparent calc(50% + .5px)),linear-gradient(transparent calc(50% - .5px),var(--line) calc(50% - .5px),var(--line) calc(50% + .5px),transparent calc(50% + .5px));background-size:auto}
+.kj-pad canvas{border-radius:12px}
+.kj-pad svg path{stroke:var(--shu)}
+.kj-hook{border-left-color:var(--shu);background:var(--shu-soft)}
+.kj-t.due{border-color:var(--shu)}
+.kj-t.known{background:var(--ai-soft);border-color:var(--ai)}
+.kj-svg text{fill:var(--shu)}
+.jump a{border-radius:6px}
+.exclock{font-family:var(--lat);background:var(--board);color:var(--amber);border-radius:8px;padding:0 10px}
+.exclock.low{color:#ff6a3d}
+#toast{background:var(--board);color:#fff;border-left:5px solid var(--amber)}
+.set select{width:auto;min-width:96px}
+</style>
 <script src="core.js"></script>
 <script>
 {
@@ -729,16 +925,23 @@ function renderToday(){
   const isDone = p => !!(p.done || p.man || (p.id === "rv" && !tc.shown));
   const nDone = plan.filter(isDone).length;
   const bkDays = S.bk ? Math.floor((Date.now() - S.bk) / 864e5) : null;
-  $("#card").innerHTML = `<div class="hero">
-      <div class="hst"><div class="hring">${ring(ans, goalN, `${ans} of ${goalN} answers today`)}<b>${Math.min(ans, 999)}</b></div><div><b>${ans >= goalN ? "Daily goal done ✓" : `${ans} / ${goalN} answers today`}</b><span>🔥 ${st.n} day streak${st.frozen.length && st.frozen[0] >= rollDay() - 2 ? " · a missed day was forgiven" : ""} · +${xpToday()} XP today</span></div></div>
-      ${pace ? `<p class="pace ${pace.ok ? "ok" : pace.left >= 0 && pace.todo ? "behind" : ""}"><b>${S.goal.lv} · ${pace.left >= 0 ? `${pace.left} days` : "date passed"}</b> ${esc(pace.msg)}</p>` : `<p class="pace"><b>No test date set.</b> <button class="lx-link" id="setgoal" style="border:0;background:none;color:var(--ai);font-weight:700;padding:0;font-size:inherit">Set your goal</button> and the app will pace your new items to your exam.</p>`}
-      <button class="start" id="start" ${tc.shown ? "" : "disabled"}><b>${tc.shown ? "Start today's session" : "Reviews all done for today"}</b><span>${tc.shown ? `${tc.shown} cards · about ${mins} minutes · reviews first, then new` : "Work through the plan below, or learn a few new cards."}</span></button>
+  const flaps = n => String(Math.min(n, 999)).split("").map(c => `<i>${c}</i>`).join("");
+  const nextId = (plan.find(p => !isDone(p)) || {}).id;
+  const paceMsg = pace ? esc(pace.msg).replace(/^([^:.]{2,20}:)/, "<b>$1</b>") : "";
+  $("#card").innerHTML = `<div class="hero rl-hero">
+      <div class="rl-board" role="img" aria-label="${ans} of ${goalN} answers today. ${st.n} day streak. ${xpToday()} XP today.">
+        <div class="rl-bl"><small>本日の目標 · Daily goal</small><div class="rl-flaps">${flaps(ans)}<em>/</em>${flaps(goalN)}</div><span>answers today</span></div>
+        <div class="rl-br"><small class="${ans >= goalN ? "ok" : ""}">${ans >= goalN ? "● Daily goal done" : "● Under way"}</small><p><b>${st.n}</b> day streak</p><p><b>+${xpToday()}</b> XP today</p>${st.frozen.length && st.frozen[0] >= rollDay() - 2 ? `<p class="rl-fz">A missed day was forgiven</p>` : ""}</div>
+        <div class="rl-meter" aria-hidden="true">${Array.from({length: 10}, (_, i) => `<i class="${ans >= goalN * (i + 1) / 10 ? "on" : ""}"></i>`).join("")}</div>
+      </div>
+      ${pace ? `<div class="rl-dest ${pace.ok ? "ok" : pace.left >= 0 && pace.todo ? "behind" : ""}"><div class="rl-dh"><span class="rl-k">行先</span><span class="rl-dl">Destination</span><b>JLPT ${S.goal.lv}${pace.left >= 0 ? ` · <em>${pace.left} days</em>` : " · date passed"}</b></div><p>${paceMsg}</p></div>` : `<div class="rl-dest"><div class="rl-dh"><span class="rl-k">行先</span><span class="rl-dl">Destination</span><b>Not set</b></div><p><button class="lx-link" id="setgoal" style="border:0;background:none;color:var(--ai);font-weight:700;padding:0;font-size:inherit">Set your test date</button> and the app will pace your new items to your exam.</p></div>`}
+      <button class="start" id="start" ${tc.shown ? "" : "disabled"}><span class="st-t"><b>${tc.shown ? "Start today's session" : "Reviews all done for today"}</b><span>${tc.shown ? `${tc.shown} cards · about ${mins} minutes · reviews first, then new` : "Work through the plan below, or learn a few new cards."}</span></span>${tc.shown ? `<span class="st-go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg></span>` : ""}</button>
     </div>
-    <div class="planh"><h2 class="sech">Today's plan</h2><span>${nDone} of ${plan.length} done</span></div>
+    <div class="planh"><h2 class="sech">Today's plan <small lang="ja">本日の運行</small></h2><span>${nDone} of ${plan.length} done</span></div>
     <div class="pg planpg" role="progressbar" aria-valuemin="0" aria-valuemax="${plan.length}" aria-valuenow="${nDone}"><i style="width:${Math.round(100 * nDone / plan.length)}%"></i></div>
     ${nDone === plan.length ? `<p class="plan-all">お疲[つか]れさま！ Everything on today's plan is done. Tomorrow's plan moves on from here.</p>`.replace(/お疲\[つか\]れさま/, "<ruby>お疲<rt>つか</rt></ruby>れさま") : ""}
-    <div class="plan">${plan.map(p => { const d = isDone(p); return `<div class="pl ${d ? "done" : ""}"><button class="ck" data-tick="${p.id}" role="checkbox" aria-checked="${d}" aria-label="Mark ${esc(p.t)} as ${d ? "not done" : "done"}">${d ? "✓" : ""}</button><button class="pb" data-plan="${p.id}"><span><b>${esc(p.t)}</b><span>${esc(live[p.id] !== undefined && live[p.id] ? live[p.id] : p.s)}</span></span><span class="go">›</span></button></div>`; }).join("")}</div>
-    <p class="note" style="margin-top:8px">Items tick themselves when you finish them. Did one somewhere else? Tap its box.</p>
+    <ol class="plan rl-line">${plan.map((p, i) => { const d = isDone(p), nx = p.id === nextId; return `<li class="pl ${d ? "done" : ""} ${nx ? "next" : ""}"><button class="ck" data-tick="${p.id}" role="checkbox" aria-checked="${d}" aria-label="Mark ${esc(p.t)} as ${d ? "not done" : "done"}"><span class="sb"><small>N</small>${i + 1}</span></button><button class="pb" data-plan="${p.id}"><span><b>${esc(p.t)}</b><span>${esc(live[p.id] !== undefined && live[p.id] ? live[p.id] : p.s)}</span></span>${d ? `<span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span>` : nx ? `<span class="nx" aria-label="Next stop"><span lang="ja">次は</span>Next stop</span>` : `<span class="go">›</span>`}</button></li>`; }).join("")}</ol>
+    <p class="note" style="margin-top:8px">Stations tick themselves when you finish them. Did one somewhere else? Tap its station number.</p>
     ${!tc.shown ? `<div class="row"><button class="btn ghostb" id="more5">Learn 5 new cards</button></div>` : ""}`;
   const L = S.log || {}, t = rollDay(), wd = (t + 3) % 7;
   const week = Array.from({length: 7}, (_, i) => { const d = t - wd + i, n = dayTotal(L[d]) + ((L[d] && L[d].sh) || 0); return `<div class="wd ${d === t ? "now" : ""} ${d > t ? "fut" : ""} ${st.frozen.includes(d) ? "frz" : ""}"><i class="c${n === 0 ? 0 : n < 10 ? 1 : n < 30 ? 2 : n < 60 ? 3 : 4}"></i><span>${fmtDate(d, {weekday: "narrow"})}</span></div>`; }).join("");
@@ -960,6 +1163,7 @@ function renderNotes(){
 function renderSettings(){
   const s = S.set;
   $("#card").innerHTML = `<h1 class="h1">Settings</h1><div class="set">
+    <label for="s-theme"><div>Light and dark<span id="s-theme-note"></span></div><select id="s-theme" style="width:auto">${[["auto","Day and night"],["system","Follow my phone"],["light","Always light"],["dark","Always dark"]].map(([v,l]) => `<option value="${v}" ${(window.THEME ? THEME.mode() : "auto") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <label for="s-daily"><div>Today's session size<span>Most-missed and most overdue items come first; the rest wait for another day.</span></div><select id="s-daily">${[[15,"15 items"],[20,"20 items"],[30,"30 items"],[40,"40 items"],[60,"60 items"],[0,"No limit"]].map(([v,l]) => `<option value="${v}" ${+s.daily === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <label for="s-pace"><div>Pace new items to my test date<span>Adds more new items a day when needed to finish the N5 items three weeks before your test (set your goal in Lessons).</span></div><input id="s-pace" type="checkbox" ${s.pace !== false ? "checked" : ""}></label>
     <label for="s-newTotal"><div>New items in Today<span>The most new things Today adds per day, across all areas.</span></div><input id="s-newTotal" type="number" min="0" max="50" value="${s.newTotal ?? 8}"></label>
@@ -983,6 +1187,10 @@ function renderSettings(){
   $("#side").innerHTML = `<div class="pane"><h2>Speaking tips</h2>${STANDALONE ? `<p><b>Microphone:</b> the red button uses Chrome's own Japanese speech recognition, which needs an internet connection. Everything else works offline.</p><p><b>Record yourself:</b> after checking an answer, record yourself saying it, then play the native audio followed by your recording.</p>` : `<p><b>On the Pixel:</b> open this page in Chrome for the red microphone button and the clearest Japanese voice. In the Claude app, use Gboard's microphone with the Japanese keyboard instead.</p>`}<p><b>What the check can and can't hear:</b> it checks that a Japanese speech recogniser understood the right words. It won't judge your accent or pitch, so use Hear it and repeat along with it.</p><p class="note">App version ${APP_VERSION}${STANDALONE ? "" : " (Claude app copy)"}.</p><p class="note">${V.length} verbs and ${P.length} phrases loaded from your Anki export, plus ${G.length} grammar points for lessons 1–50, ${N5.words.length} N5 words and ${N5.kanji.length} N5 kanji.</p></div>`;
   const bind = (id, key, num) => $(id).onchange = e => { s[key] = e.target.type === "checkbox" ? e.target.checked : num ? Math.max(0, +e.target.value||0) : e.target.value; save(["meta"]); renderStats(); };
   bind("#s-daily","daily",1); bind("#s-newTotal","newTotal",1); bind("#s-lesson","lesson",1); bind("#s-newg","newg",1); bind("#s-newv","newv",1); bind("#s-newp","newp",1); bind("#s-newd","newd",1); bind("#s-neww","neww",1); bind("#s-newk","newk",1); bind("#s-furi","furi"); bind("#s-auto","autoplay"); bind("#s-slow","slow"); bind("#s-dlgPitch","dlgPitch"); bind("#s-pace","pace");
+  const themeNote = () => { const el = $("#s-theme-note"); if (!el || !window.THEME) return; const m = THEME.mode(), t = THEME.times(), hm = d => d.toLocaleTimeString("en-AU", {hour: "numeric", minute: "2-digit"});
+    el.textContent = m === "auto" ? (t.fixed ? `Light from ${hm(t.rise)}, dark from ${hm(t.set)}.` : `Light from sunrise (${hm(t.rise)} today), dark from sunset (${hm(t.set)}).`) : m === "system" ? "Matches your phone's dark theme setting." : m === "light" ? "Light all the time." : "Dark all the time."; };
+  themeNote();
+  if ($("#s-theme")) $("#s-theme").onchange = e => { if (window.THEME) THEME.set(e.target.value); s.theme = e.target.value; save(["meta"]); themeNote(); };
   wireBackup();
   $("#au-rep").textContent = audioReport();
   if ($("#au-saved") && window.caches && CLIPS) caches.open("nihongo-audio-v1").then(c => c.keys()).then(k => { const el = $("#au-saved"); if (el) el.textContent = `${k.length.toLocaleString("en-AU")} of ${CLIPS.size.toLocaleString("en-AU")} recordings saved on this phone for offline use. App updates keep them.`; }).catch(()=>{});
@@ -1479,7 +1687,7 @@ function renderQuiz(){
 
 // ---------- standalone extras, backup ----------
 const STANDALONE = !!window.APP_STANDALONE;
-const APP_VERSION = "24 Dec, natural voice in conversations";
+const APP_VERSION = "25 Dec, Train line design with day and night";
 const RECORD = STANDALONE && !!(navigator.mediaDevices && window.MediaRecorder);
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
