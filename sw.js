@@ -1,5 +1,5 @@
 // Offline support. CACHE changes with every release; audio and fonts live in their own caches that updates never clear.
-const CACHE = "jp-practice-l1s20";
+const CACHE = "jp-practice-l1s21";
 const AUDIO = "nihongo-audio-v1", FONTS = "nihongo-fonts-v1";
 const SHELL = ["./", "index.html", "core.js", "lessons.js", "kanji.js", "speak.js", "lessons.json", "n4.json", "listening.json", "grammar.json", "verbs.json", "phrases.json", "n5.json", "exam5.json", "counters.json", "speak.json", "kanji.json", "audio/index.json", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png"];
 self.addEventListener("install", e => {

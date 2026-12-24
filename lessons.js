@@ -908,7 +908,8 @@
       if (id !== dlgRun) return;
       const i = idx[k]; if (i === undefined) { markLine(-1); return; }
       markLine(i); const el = document.querySelector(`.lx-tl[data-l="${i}"]`); if (el && el.closest("details[open], .lx-fb")) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
-      A.speak(d.lines[i][1], slow, () => setTimeout(() => step(k + 1), 700), { who: d.lines[i][0] });
+      const nx = d.lines[idx[k + 1]], gap = nx && nx[0] !== d.lines[i][0] ? 950 : 600;   // a longer pause when the speaker changes
+      A.speak(d.lines[i][1], slow, () => setTimeout(() => step(k + 1), gap), { who: d.lines[i][0] });
     };
     step(0);
   }
