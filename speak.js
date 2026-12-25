@@ -146,5 +146,5 @@
     $("#sp-done").onclick = () => A.back();
   }
   function stop() { const d = A.dict; if (SS && d && d.active()) d.stop().catch(() => {}); SS = null; }
-  window.SPEAK = { open, summary, stop, _load: load, run: id => load().then(() => runSub(SD.sub.find(d => d.id === id) || suggest())) };
+  window.SPEAK = { open, summary, stop, _load: load, _data: () => SD, run: id => load().then(() => runSub(SD.sub.find(d => d.id === id) || suggest())) };
 })();
