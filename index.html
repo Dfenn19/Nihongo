@@ -486,6 +486,51 @@ body.focus{background:var(--bg)}
 .exclock.low{color:#ff6a3d}
 #toast{background:var(--board);color:#fff;border-left:5px solid var(--amber)}
 .set select{width:auto;min-width:96px}
+/* ---------- Train motion: switched off by the phone's "remove animations" setting (rule near the top) ---------- */
+/* screens pull in like a train arriving */
+#card.rl-in{animation:rlin .24s ease-out}
+@keyframes rlin{from{opacity:0;transform:translateX(16px)}}
+/* ticket-gate presses */
+.start,.btn,.big,.play,.lx-play,.lx-go,.lx-act,.hubc,.qcard,.lx-cbtn,.opt,.grades button,.pl .pb,.tile,.chip{transition:transform .09s ease-out,box-shadow .09s ease-out}
+:is(.btn,.big,.play,.lx-play,.lx-go,.lx-act,.hubc,.qcard,.lx-cbtn,.opt,.grades button,.tile):active:not(:disabled){transform:scale(.97)}
+.lx-tl:active{transform:scale(.985)}
+.start:active:not(:disabled){transform:translateY(3px);box-shadow:0 0 0 transparent}
+.st-go{transition:transform .2s ease-out}.start:active:not(:disabled) .st-go{transform:translateX(5px)}
+.sb{transition:transform .1s ease-out}.pl .ck:active .sb{transform:scale(.86)}
+.rl-line .pl .pb:active{background:color-mix(in srgb,var(--ai) 7%,transparent)}
+/* split-flap digits */
+.rl-flaps i.fl{animation:rlflap .07s linear}
+@keyframes rlflap{50%{transform:perspective(120px) rotateX(-75deg);filter:brightness(.6)}}
+/* goal reached: the board's lamps light one after another */
+.rl-meter i.chase{animation:rlchase .55s ease-out both}
+@keyframes rlchase{0%{background:#2b3036}45%{background:#fff;box-shadow:0 0 10px var(--amber)}100%{background:var(--amber)}}
+/* a station is reached */
+.pl.arrive .sb{animation:rlpunch .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes rlpunch{0%{transform:scale(.6);background:var(--bg);color:var(--ink)}}
+.pl.arrive .sb::after{content:"";position:absolute;inset:-4px;border-radius:10px;border:3px solid var(--ai);animation:rlring .75s ease-out forwards;pointer-events:none}
+@keyframes rlring{from{opacity:.9}to{opacity:0;transform:scale(1.9)}}
+.pl.arrive .tick{animation:rlpop .45s .12s cubic-bezier(.3,1.7,.5,1) both}
+@keyframes rlpop{from{transform:scale(0)}}
+/* the next-stop sign moves down the line */
+.pl.depart .nx{animation:rlnext .75s cubic-bezier(.15,.8,.25,1) both}
+@keyframes rlnext{0%{transform:translateY(-72px);opacity:0}55%{opacity:1}}
+.pl.depart::before{content:"";position:absolute;inset:0;background:var(--shu);transform-origin:left;animation:rlwipe .7s ease-out forwards;pointer-events:none}
+@keyframes rlwipe{from{transform:scaleX(0);opacity:.22}to{transform:scaleX(1);opacity:0}}
+/* whole plan done: a train runs the length of the line */
+.rl-train{position:absolute;left:24px;top:6px;width:18px;height:50px;border-radius:4px 4px 10px 10px;background:var(--ai);box-shadow:0 0 0 2px var(--bg),0 4px 10px rgba(0,0,0,.3);z-index:3;pointer-events:none;animation:rlrun 2.1s cubic-bezier(.5,0,.3,1) forwards}
+.rl-train::before{content:"";position:absolute;left:4px;right:4px;top:5px;height:30px;border-radius:3px;background:repeating-linear-gradient(to bottom,#e8f6ee 0 6px,transparent 6px 9px)}
+.rl-train::after{content:"";position:absolute;left:0;right:0;bottom:9px;height:3px;background:var(--shu)}
+@keyframes rlrun{0%{top:6px;opacity:0}8%,90%{opacity:1}100%{top:calc(100% - 56px);opacity:0}}
+.plan-all{animation:rlin .4s ease-out}
+/* answers: green doors for right, a small jolt for wrong */
+button.opt.is,.lx-opt.is{animation:rlgreen .6s ease-out}
+@keyframes rlgreen{40%{box-shadow:0 0 0 5px color-mix(in srgb,var(--ok) 35%,transparent)}}
+button.opt.no,.lx-opt.no,.stamp.miss{animation:rljolt .45s ease-out}
+@keyframes rljolt{20%{transform:translateX(-5px)}45%{transform:translateX(4px)}70%{transform:translateX(-2px)}}
+.stamp small{animation:rlflip .3s .22s ease-out both}
+/* nav: the lit pill slides open */
+.nav button[aria-current=page] .ni{animation:rlpill .3s cubic-bezier(.3,1.5,.5,1)}
+@keyframes rlpill{from{transform:scaleX(.4);opacity:.3}}
 </style>
 <script src="core.js"></script>
 <script>
@@ -815,6 +860,7 @@ function startMode(m, fromPop){
   if (pendingReload) { location.reload(); return; }
   if (!SECTION[m] && !/^deck-/.test(m)) m = "today";
   route = m; mode = m; cur = null; sess = null;
+  { const c = document.getElementById("card"); if (c) { c.classList.remove("rl-in"); void c.offsetWidth; c.classList.add("rl-in"); } if (window.__rlBar) window.__rlBar(); }
   if (document.body.classList.contains("focus")) { document.body.classList.remove("focus"); if (!fromPop && history.state && history.state.s) { ignorePop = true; history.back(); } }
   markNav(m);
   $("#main").classList.toggle("two", ["today", "test", "progress", "counters"].includes(m) || /^deck-/.test(m));
@@ -916,6 +962,33 @@ function planEvent(ev){
     if (old && old.l === ev.l && kind === "hw") planDone("old");
   } else planDone({kanji: "kj", speak: "sp", listen: "li", q1: "q1"}[ev.type]);
 }
+// TRAIN MOTION: split-flap digits, stations arriving, the next-stop sign moving on, a train when the plan is done.
+function rlMotion(){ return !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); }
+function rlFlaps(root, prev){
+  root.querySelectorAll("i").forEach((t, k) => {
+    const fin = t.textContent; if (prev && prev[k] === fin) return;
+    let n = prev ? 4 : 3 + k;
+    setTimeout(function step(){ if (!t.isConnected) return; t.classList.remove("fl"); void t.offsetWidth; t.classList.add("fl"); if (n-- > 0) { t.textContent = String(Math.floor(Math.random() * 10)); setTimeout(step, 70); } else t.textContent = fin; }, k * 90);
+  });
+}
+function rlTodayAnim(o){
+  const R = window.__rl || (window.__rl = {}), day = rollDay(), same = R.day === day;
+  const doneNow = o.plan.filter(o.isDone).map(p => p.id);
+  const digits = [...String(Math.min(o.ans, 999)), ...String(Math.min(o.goalN, 999))];
+  if (rlMotion()) {
+    const fl = document.querySelector("#card .rl-flaps");
+    if (fl && (!R.seen || R.digits.join() !== digits.join())) rlFlaps(fl, R.seen && R.digits.length === digits.length ? R.digits : null);
+    if (same && R.ans != null && R.ans < o.goalN && o.ans >= o.goalN) document.querySelectorAll("#card .rl-meter i").forEach((m, i) => { m.style.animationDelay = (300 + i * 70) + "ms"; m.classList.add("chase"); });
+    if (same && R.done) {
+      const fresh = doneNow.filter(id => !R.done.includes(id));
+      fresh.forEach(id => { const b = document.querySelector(`#card [data-tick="${id}"]`); if (b) b.closest(".pl").classList.add("arrive"); });
+      if (R.next && o.nextId && R.next !== o.nextId) { const li = document.querySelector("#card .pl.next"); if (li) li.classList.add("depart"); }
+      if (fresh.length && doneNow.length === o.plan.length) { const line = document.querySelector("#card .rl-line"); if (line) { const t = document.createElement("span"); t.className = "rl-train"; t.setAttribute("aria-hidden", "true"); t.addEventListener("animationend", () => t.remove()); line.appendChild(t); } }
+      if (fresh.length && o.tapped && navigator.vibrate) try { navigator.vibrate(doneNow.length === o.plan.length ? [12, 70, 12, 70, 30] : 12); } catch(e){}
+    }
+  }
+  Object.assign(R, {seen: 1, day, digits, ans: o.ans, done: doneNow, next: o.nextId});
+}
 function renderToday(){
   const st = streakInfo(), tc = todayCount(), ans = todayAnswers(), goalN = (S.goal && S.goal.daily) || S.set.daily || 30, pace = examPace();
   const kj = window.KANJI && KANJI.summary ? KANJI.summary() : null;
@@ -953,7 +1026,8 @@ function renderToday(){
   if ($("#setgoal")) $("#setgoal").onclick = () => { go("lessons"); setTimeout(() => window.LESSONS && LESSONS.goal && LESSONS.goal(), 50); };
   if ($("#more5")) $("#more5").onclick = () => startSession(interleave(...ALLK.map(kind => newPool(kind).filter(k => !S.srs[kind][k]).slice(0, 2))).slice(0, 5), "today");
   if ($("#weak")) $("#weak").onclick = () => startSession(ws.map(w => w.k), "today");
-  $("#card").querySelectorAll("[data-tick]").forEach(b => b.onclick = () => { const it = plan.find(i => i.id === b.dataset.tick); if (!it) return; if (isDone(it)) { it.done = 0; it.man = 0; } else it.man = 1; save(["meta"]); renderToday(); });
+  rlTodayAnim({ans, goalN, plan, isDone, nextId, tapped: window.__rlTap}); window.__rlTap = 0;
+  $("#card").querySelectorAll("[data-tick]").forEach(b => b.onclick = () => { const it = plan.find(i => i.id === b.dataset.tick); if (!it) return; if (isDone(it)) { it.done = 0; it.man = 0; } else it.man = 1; save(["meta"]); window.__rlTap = 1; renderToday(); });
   $("#card").querySelectorAll("[data-plan]").forEach(b => b.onclick = () => {
     const it = plan.find(i => i.id === b.dataset.plan); if (!it) return;
     if (it.id === "rv") return tc.shown ? startSession(buildToday(), "today") : startSession(interleave(...ALLK.map(kind => newPool(kind).filter(k => !S.srs[kind][k]).slice(0, 2))).slice(0, 5), "today");
@@ -1687,7 +1761,7 @@ function renderQuiz(){
 
 // ---------- standalone extras, backup ----------
 const STANDALONE = !!window.APP_STANDALONE;
-const APP_VERSION = "25 Dec, dark gesture bar";
+const APP_VERSION = "25 Dec, train animations";
 const RECORD = STANDALONE && !!(navigator.mediaDevices && window.MediaRecorder);
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
@@ -1772,6 +1846,13 @@ async function boot(){
   } catch(e) { $("#card").innerHTML = `<p class="hint">Couldn't load the practice data. Reload the page to try again.</p>`; return; }
   history.replaceState({r: "today"}, ""); startMode("today");
   // Kanji and speaking data load in the background; refresh Today's plan once they're in.
+  // Progress bars glide from where they were, so the marker moves along like a train between stations.
+  (function(){ let last = 0; const card = document.getElementById("card"); if (!card || !window.MutationObserver) return;
+    window.__rlBar = () => { last = 0; };
+    new MutationObserver(() => { const i = card.querySelector(".sbar .pg i, .lx-prog i"); if (!i || i.dataset.rl) return; i.dataset.rl = 1; const to = parseFloat(i.style.width); if (isNaN(to)) return;
+      if (!rlMotion() || Math.abs(to - last) < .5) { last = to; return; }
+      i.style.transition = "none"; i.style.width = last + "%"; void i.offsetWidth; i.style.transition = "width .6s cubic-bezier(.3,.7,.2,1)"; i.style.width = to + "%"; last = to; }).observe(card, {childList: true, subtree: true});
+  })();
   Promise.all([window.KANJI ? KANJI._load() : 0, window.SPEAK ? SPEAK._load() : 0]).then(() => { if (route === "today" && !busy()) renderToday(); }).catch(()=>{});
   if (STANDALONE) { fetch("audio/index.json").then(r => r.ok ? r.json() : null).then(a => { if (a) CLIPS = new Set(a); }).catch(()=>{}); wireDict(makeWebSpeech()); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){} if ("serviceWorker" in navigator) { const hadSW = !!navigator.serviceWorker.controller; let reloaded = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (!hadSW || reloaded) return; reloaded = true; if (busy()) { pendingReload = true; toast("An update is ready. It will load when you finish what you're doing."); } else location.reload(); }); navigator.serviceWorker.register("sw.js", {updateViaCache: "none"}).then(reg => { reg.update().catch(()=>{}); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(()=>{}); }); }).catch(()=>{}); } }
   else if (window.claude && claude.use) {
