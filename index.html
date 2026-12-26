@@ -896,7 +896,9 @@ function startSession(q, kind){
   mode = kind; queue = q; sess = {done: 0, right: 0, xp: 0, kind, t0: Date.now()};
   $("#main").classList.add("two"); focus(true); next();
 }
-function endSession(){ if (sess && sess.done) renderDone(); else startMode(route); }
+// Where to land after a session: a practice deck returns to the Practice hub (reopening the deck would just start it again).
+function homeOf(r){ return r && r.startsWith("deck-") ? "practice" : r || "today"; }
+function endSession(){ if (sess && sess.done) renderDone(); else startMode(homeOf(route)); }
 function next(){
   answered = null;
   while (queue.length && !exists(queue[0])) queue.shift();
@@ -917,7 +919,7 @@ function renderDone(){
   $("#side").innerHTML = `<div class="pane"><h2>Coming back</h2><p>Items you got right come back after longer and longer gaps: 1 day, 3 days, about a week, then weeks. Anything you miss comes back the same day.</p><p class="note">Your most-lapsed Anki verbs are introduced first: ${esc(V.slice().sort((a,b)=>a.rank-b.rank).slice(0,6).map(v=>JP.plain(v[0])).join("、"))}.</p></div>`;
   const kinds = mode === "today" ? ALLK : [mode], km = mode;
   if ($("#keep")) $("#keep").onclick = () => startSession(km === "today" ? buildToday(20).slice(0, 20) : buildQueue([km]).slice(0, 20), km);
-  $("#fin").onclick = () => startMode(route);
+  $("#fin").onclick = () => startMode(homeOf(route));
   $("#more").onclick = () => startSession(interleave(...kinds.map(kind => newPool(kind).filter(k => !S.srs[kind][k]).slice(0, 5))).slice(0, 5), km);
   $("#rand").onclick = () => startSession(shuffle(kinds.flatMap(kind => Object.keys(S.srs[kind]).filter(inScope))).slice(0, 10), km);
   renderStats();
@@ -1772,7 +1774,7 @@ function renderQuiz(){
 
 // ---------- standalone extras, backup ----------
 const STANDALONE = !!window.APP_STANDALONE;
-const APP_VERSION = "26 Dec, conversation with Yuki";
+const APP_VERSION = "26 Dec, Done after practice fixed";
 const RECORD = STANDALONE && !!(navigator.mediaDevices && window.MediaRecorder);
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
@@ -1846,7 +1848,7 @@ function wireBackup(){
 }
 // ---------- bridge for lessons.js ----------
 window.APP = { $, esc, ruby, JP, speak, toast, shuffle, rollDay, logReview, save, renderStats, knownNow, dayTotal, go, focus, stopAudio, addXP, isoDay, fmtDate, logActivity,
-  streak: () => streakInfo().n, back: () => startMode(route), planEvent, setRoute: r => { route = r; markNav(r); }, startSession, get route(){ return route; },
+  streak: () => streakInfo().n, back: () => startMode(homeOf(route)), planEvent, setRoute: r => { route = r; markNav(r); }, startSession, get route(){ return route; },
   get S(){ return S; }, get N5(){ return N5; }, get dict(){ return dict; }, get G(){ return G; }, get GI(){ return GI; } };
 // ---------- boot ----------
 async function boot(){
