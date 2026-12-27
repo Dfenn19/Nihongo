@@ -186,7 +186,7 @@ body.kj-writing #card{padding-left:10px;padding-right:10px}
         : `<span class="lx-kind">Reading · ${esc(k.c)}</span><p class="lx-ask">How do you read this word?</p><p class="kj-qk" style="font-size:clamp(44px,12vw,64px)" lang="ja">${esc(JP.plain(q.word[0]))}</p><p class="lx-en" style="text-align:center">${esc(q.word[1])}</p>`;
       const fb = !answered ? "" : `<div class="lx-fb ${ok ? "ok" : "no"}"><h3>${ok ? "正解！ Correct" : "Not quite"}</h3>
         ${q.t === "reading" ? `<p class="sent" lang="ja">${ruby(q.word[0])}</p><button class="lx-play" id="kj-say">▶ Play</button>` : ""}
-        <p><b lang="ja" style="font-size:22px">${esc(k.c)}</b> ${esc(k.m)}. ${esc(k.h)}</p>
+        ${!ok && q.t === "reading" && window.EXPLAIN ? EXPLAIN.html(EXPLAIN.reading(q.opts[q.pick].h, q.word[0], q.word[1])) : ""}<p><b lang="ja" style="font-size:22px">${esc(k.c)}</b> ${esc(k.m)}. ${esc(k.h)}</p>
         ${!ok && q.opts[q.pick].c ? (() => { const o = byC(q.opts[q.pick].c); return o ? `<p class="note"><b lang="ja">${esc(o.c)}</b> is “${esc(o.m)}”: ${esc(o.p)}.</p>` : ""; })() : ""}</div><button class="lx-go next" id="kj-next">Continue →</button>`;
       body = head + `<div class="lx-opts">${q.opts.map((o, i) => `<button class="lx-opt ${q.t === "meaning" ? "en" : ""} ${answered ? (i === q.ans ? "is" : i === q.pick ? "no" : "") : ""}" data-o="${i}" ${answered ? "disabled" : ""}><span class="k">${i + 1}</span><span>${o.h}</span></button>`).join("")}</div>${fb}`;
     }

@@ -504,5 +504,19 @@ Grammar list (id: pattern (meaning)):
 ${grammarList()}`);
     const ch = clean(Object.assign({}, v, {english_input: false})); logMistakes(ch); save(); return ch;
   }
-  window.CONVO = { checkOne, open, stop, summary, start, _set: o => { sample = o; sampleTried = true; } };
+  // "Ask Claude why" on any exercise: is the answer acceptable, and if not, what went wrong. Resolves null without Claude.
+  async function askWhy(a){
+    if (!await getSample()) return null;
+    const v = await ask(`You are a kind, precise Japanese teacher. David (English speaker, Minna no Nihongo lesson ${lessonN()}, aiming for JLPT N5 then N4) did an exercise and wants to know why his answer was marked wrong.
+Exercise: ${a.task || "Japanese practice"}
+English or instruction: ${a.en || ""}
+The app's answer: ${JP_plain(a.target)}
+His answer (often from voice typing): ${JSON.stringify(a.said)}
+
+Decide whether his answer is also correct for this exercise: natural Japanese with the same meaning, a synonym, or another valid wording. The app only knows one answer, so accept real alternatives. Don't accept a wrong particle, tense or form.
+Return only one JSON object: {"ok": true or false, "why": "plain English, 1 to 3 short sentences. If wrong: exactly what is wrong and the rule that fixes it. If ok: how it differs from the app's answer", "better": "if wrong: the corrected version of HIS sentence, with the reading in square brackets straight after every word with kanji; otherwise empty"}
+Ignore punctuation, kana instead of kanji, and same-sounding kanji. No romaji.`);
+    return v && typeof v === "object" ? { ok: !!v.ok, why: String(v.why || ""), better: String(v.better || "") } : null;
+  }
+  window.CONVO = { askWhy, checkOne, open, stop, summary, start, _set: o => { sample = o; sampleTried = true; } };
 })();

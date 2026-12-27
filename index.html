@@ -444,6 +444,7 @@ body.focus{background:var(--bg)}
 .stamp{transform:none;animation:rlflip .35s ease-out;border-radius:10px;border:0;background:var(--board);color:#fff;width:auto;min-width:84px;height:auto;padding:10px 12px;font-family:var(--jp);font-weight:700;font-size:24px}
 .stamp small{font-family:var(--lat);text-transform:uppercase;letter-spacing:.08em;color:#c9ced4}
 .stamp.ok{background:var(--board);color:var(--amber)}.stamp.ok small{color:#3ddc84}
+.stamp.miss small{color:var(--mute)}
 .stamp.close{border:0;color:var(--amber);font-size:20px}
 .stamp.miss{border:0;background:var(--panel);color:var(--mute);font-size:24px}
 @keyframes rlflip{from{transform:perspective(300px) rotateX(-80deg);opacity:0}}
@@ -1207,6 +1208,16 @@ async function doCheck(giveUp){
     const polite = isPolite(cur.target), alt = cur.kind === "g" ? (polite && !politePoint ? styleAlt(cur.target, true) : null) : (!polite ? styleAlt(cur.target, false) : null);
     if (alt) { const r2 = JP.check(said, alt); if (r2.score >= .95 && r2.score > r.score) { r = Object.assign({}, r, {score: r2.score, marks: r.marks.map(() => "ok")}); styleNote = cur.kind === "g" ? "Right, in the plain form. This card's answer ends politely (〜ます/〜です), the style these sentences use, so it's worth saying it that way too." : "Right, in the polite ます form. Your Anki card lists the dictionary form, shown here."; } }
   }
+  // Work out why it was wrong; a synonym, or an order that's just as natural, counts as right.
+  let why = [], noteHTML = "";
+  const pass = () => { r = Object.assign({}, r, {score: 1, marks: r.marks.map(() => "ok")}); };
+  if (window.EXPLAIN && !giveUp && said && (r.score < .999 || r.extra) && !styleNote) try {
+    if (cur.kind === "w") { const w = EXPLAIN.word(said, cur.target, cur.en, styleAlt(cur.target, false)); if (w.ok) { pass(); noteHTML = w.note; } else why = w.why; }
+    else if (cur.kind === "v") why = EXPLAIN.verb(said, cur.v, cur.f);
+    else if (cur.kind === "k") why = EXPLAIN.reading(said, cur.target, cur.en);
+    else { why = EXPLAIN.typed(said, cur.target, {en: cur.en, p: cur.kind === "g" ? cur.p : null}); if (why.length && why.every(x => x.ok || x.soft)) { pass(); noteHTML = why.map(x => x.t).join(" "); why = []; } }
+  } catch(e) { why = []; }
+  if (giveUp && cur.kind === "v" && window.EXPLAIN) try { why = EXPLAIN.verb("", cur.v, cur.f).slice(-1); } catch(e){}
   answered = r; shownAt = Date.now();
   const lvl = r.score >= .95 ? "ok" : r.score >= .75 ? "close" : "miss";
   const stamp = giveUp ? `<div class="stamp miss" style="font-size:20px">答え<small>answer</small></div>` : lvl === "ok" ? `<div class="stamp ok">正解<small>correct</small></div>` : lvl === "close" ? `<div class="stamp close">おしい<small>close</small></div>` : `<div class="stamp miss">✕<small>not yet</small></div>`;
@@ -1220,10 +1231,12 @@ async function doCheck(giveUp){
   $("#res").innerHTML = `<div class="res"><div><p class="ans ${S.set.furi?"":"nofuri"}">${ans}</p><p class="en">${en}</p>
     <p><button class="play" data-a="n">▶ Hear it</button><button class="play" data-a="s">Slow</button>${RECORD ? `<button class="play" id="recb">● Record yourself</button><button class="play" id="cmpb" hidden>▶ Native, then you</button>` : ""}</p>
     ${said ? `<p class="heard">You said: <b>${esc(said)}</b></p>` : ""}${styleNote ? `<p class="note" style="margin-top:6px">${esc(styleNote)}</p>` : ""}</div>${stamp}
+    ${window.EXPLAIN ? `<div class="whyw">${noteHTML ? `<div class="why good"><p>${noteHTML}</p></div>` : ""}${EXPLAIN.html(why, {h: giveUp ? "How it's made" : lvl === "miss" ? "Why it's not right" : "What to fix", ask: !!said && r.score < .999})}</div>` : ""}
     <div class="grades">${[["again","Missed"],["hard","Hard"],["good","Got it"],["easy","Easy"]].map(([g,l]) => `<button data-g="${g}" class="${g===sug?"sug":""}">${l}<small>${lab(g)}</small></button>`).join("")}</div></div>`;
   document.querySelectorAll("[data-a]").forEach(b => b.onclick = () => speak(cur.target, b.dataset.a === "s"));
   document.querySelectorAll("[data-g]").forEach(b => b.onclick = () => gradeIt(b.dataset.g));
   if (RECORD) wireRecord();
+  if (window.EXPLAIN) EXPLAIN.wire($("#res"), {target: cur.target, said, en: cur.kind === "v" ? FL[cur.f] + " of " + JP.plain(cur.v[0]) + " (" + cur.v[1] + ")" : cur.en, task: {g: "Say the English sentence in Japanese" + (cur.p ? " using the pattern " + JP.plain(cur.p.t) : ""), v: "Give the requested form of the verb", p: "Say the English phrase in Japanese", w: "Say the Japanese word for the English word", k: "Read the kanji word aloud", d: "Dictation: type exactly what was heard"}[cur.kind]}, () => document.querySelectorAll("[data-g]").forEach(b => b.classList.toggle("sug", b.dataset.g === "good")));
   if (S.set.autoplay && cur.kind !== "d") speak(cur.target);
   renderSide(true);
   const gr = $("#res .grades"); if (gr) gr.scrollIntoView({block:"end", behavior:"smooth"});
@@ -1369,20 +1382,25 @@ function particleQs(){
   return out;
 }
 function mcq(sec, type, prompt, correct, wrong, extra){ const opts = shuffle([correct, ...wrong.slice(0,3)]); return Object.assign({sec, type, prompt, opts, ans: opts.indexOf(correct)}, extra||{}); }
+// Reasons for reading and reply questions, in the same order as the questions.
+let WHYS = {resp: [], reading: [], mid: []};
+const whyFor = (k, list, item) => (WHYS[k] || [])[list.indexOf(item)] || "";
+// The explanation for one question: its written reason, or one worked out from the option picked.
+function whyHTML(q, picked){ if (picked === undefined && q.xd && !/^(part|star)$/.test(q.xd.t)) return "<p>You left this one blank.</p>"; if (q.why || !q.xd || !window.EXPLAIN) return q.why ? `<p>${esc(q.why)}</p>` : ""; try { return EXPLAIN.choice(q.xd, picked).filter(Boolean).map(t => `<p>${t}</p>`).join(""); } catch(e){ return ""; } }
 function buildMock(c){
   c = Object.assign({kr:7, or:5, me:6, pa:9, st:4, rd:2, lm:6, rs:6}, c || {});
   const qs = []; let kn = 0, sn = 0;
   const kw = shuffle(N5.kanji.flatMap(k => k[3].map(e => e[0])).filter(w => /\[/.test(w)));
-  kw.slice(0, c.kr + 6).forEach(w => { if (kn >= c.kr) return; const r = JP.toHira(JP.kana(w)); const v = variants(r); if (v.length < 3) return; kn++; qs.push(mcq("lk","漢字読み · kanji reading", `<span class="qbig"><u>${esc(JP.plain(w))}</u></span>`, r, v)); });
+  kw.slice(0, c.kr + 6).forEach(w => { if (kn >= c.kr) return; const r = JP.toHira(JP.kana(w)); const v = variants(r); if (v.length < 3) return; kn++; qs.push(mcq("lk","漢字読み · kanji reading", `<span class="qbig"><u>${esc(JP.plain(w))}</u></span>`, r, v, {xd: {t: "read", w}})); });
   const allK = N5.kanji.map(k => k[0]);
   shuffle(N5.words.filter(w => /\[/.test(w[0]))).slice(0, c.or).forEach(w => {
     const pl = JP.plain(w[0]); const ks = [...pl].map((c,i)=>[c,i]).filter(([c]) => /[一-鿿]/.test(c)); const wr = new Set();
     // Wrong answers swap in look-alike kanji first (休/体, 大/犬), like the real test, then any kanji.
     const look = c => (window.KANJI && KANJI.look ? KANJI.look(c) : []);
     for (let n=0; n<40 && wr.size<3; n++) { const [c, i] = ks[Math.floor(Math.random()*ks.length)]; const lk = look(c), r = n < 20 && lk.length ? lk[Math.floor(Math.random()*lk.length)] : allK[Math.floor(Math.random()*allK.length)]; const alt = pl.slice(0,i) + r + pl.slice(i+1); if (alt !== pl) wr.add(alt); }
-    qs.push(mcq("lk","表記 · which kanji?", `<span class="qbig"><u>${esc(JP.toHira(JP.kana(w[0])))}</u></span>`, pl, [...wr]));
+    qs.push(mcq("lk","表記 · which kanji?", `<span class="qbig"><u>${esc(JP.toHira(JP.kana(w[0])))}</u></span>`, pl, [...wr], {xd: {t: "kanji", w: w[0], en: w[1]}}));
   });
-  pick(N5.words, c.me).forEach(w => qs.push(mcq("lk","語彙 · meaning", `<span class="qbig">${ruby(w[0])}</span>`, w[1], pick(N5.words.filter(x => x[1] !== w[1]), 3).map(x => x[1]))));
+  pick(N5.words, c.me).forEach(w => qs.push(mcq("lk","語彙 · meaning", `<span class="qbig">${ruby(w[0])}</span>`, w[1], pick(N5.words.filter(x => x[1] !== w[1]), 3).map(x => x[1]), {xd: {t: "mean", w: w[0], en: w[1]}})));
   pick(particleQs(), c.pa).forEach(q => {
     const toks = q.s.split(" "); toks[q.i] = toks[q.i].slice(0, -q.pt.length) + "（　）";
     // Leave out particles that would also be right here, so every gap has exactly one answer.
@@ -1391,7 +1409,7 @@ function buildMock(c){
     if (q.pt === "と" && /会/.test(nxt)) also.push("に");
     if (q.pt === "に" && /会/.test(nxt)) also.push("と");
     const pool = PARTS.filter(x => x !== q.pt && !also.includes(x));
-    qs.push(mcq("lk","文法 · particle", `<span class="qjp">${ruby(toks.join(" "))}</span><br><span class="note">${esc(q.en)}</span>`, q.pt, pick(pool, 3)));
+    qs.push(mcq("lk","文法 · particle", `<span class="qjp">${ruby(toks.join(" "))}</span><br><span class="note">${esc(q.en)}</span>`, q.pt, pick(pool, 3), {xd: {t: "part", pt: q.pt, noun: q.s.split(" ")[q.i].slice(0, -q.pt.length), rest: q.s.split(" ").slice(q.i + 1)}}));
   });
   pick(G.filter(p => p.l <= 25).flatMap(p => p.ex).filter(e => e[0].split(" ").length >= 6).concat(N5.star || []), c.st + 4).forEach(e => {
     if (sn >= c.st) return;
@@ -1399,12 +1417,12 @@ function buildMock(c){
     if (new Set(four).size < 4) return; sn++;
     const shown = [...t.slice(0, st), "＿＿", "＿＿", "★", "＿＿", ...t.slice(st + 4)].map(x => x === "＿＿" || x === "★" ? `<b class="slot">${x}</b>` : ruby(x)).join(" ");
     const o = shuffle(four.slice());
-    qs.push({sec:"lk", type:"文の組み立て · which goes in ★?", prompt:`<span class="qjp">${shown}</span>`, opts:o, ans:o.indexOf(four[2]), ruby:true});
+    qs.push({sec:"lk", type:"文の組み立て · which goes in ★?", prompt:`<span class="qjp">${shown}</span>`, opts:o, ans:o.indexOf(four[2]), ruby:true, xd: {t: "star", s: e[0], en: e[1]}});
   });
-  pick(N5.reading, c.rd).forEach(([t, q, o]) => { const opts = shuffle(o.slice()); qs.push({sec:"lk", type:"読解 · reading", prompt:`<div class="passage">${ruby(t).replace(/\n/g,"<br>")}</div><p class="qjp">${ruby(q)}</p>`, opts, ans:opts.indexOf(o[0]), ruby:true}); });
+  pick(N5.reading, c.rd).forEach(it => { const [t, q, o] = it; const opts = shuffle(o.slice()); qs.push({sec:"lk", type:"読解 · reading", prompt:`<div class="passage">${ruby(t).replace(/\n/g,"<br>")}</div><p class="qjp">${ruby(q)}</p>`, opts, ans:opts.indexOf(o[0]), ruby:true, why: whyFor("reading", N5.reading, it)}); });
   const ls = pick(G.filter(p => p.l <= 25).flatMap(p => p.ex), c.lm);
-  ls.forEach(e => qs.push(mcq("li","聴解 · what did you hear?", `<button class="play" data-q="${esc(e[0])}">▶ Play</button><button class="play" data-q="${esc(e[0])}" data-slow="1">Slow</button>`, e[1], pick(G.flatMap(p=>p.ex).filter(x => x[1] !== e[1]), 3).map(x => x[1]))));
-  pick(N5.resp, c.rs).forEach(([q, o]) => { const opts = shuffle(o.slice()); qs.push({sec:"li", type:"即時応答 · best reply", prompt:`<button class="play" data-q="${esc(q)}">▶ Play</button><button class="play" data-q="${esc(q)}" data-slow="1">Slow</button>`, opts, ans:opts.indexOf(o[0]), ruby:true, reveal:q}); });
+  ls.forEach(e => qs.push(mcq("li","聴解 · what did you hear?", `<button class="play" data-q="${esc(e[0])}">▶ Play</button><button class="play" data-q="${esc(e[0])}" data-slow="1">Slow</button>`, e[1], pick(G.flatMap(p=>p.ex).filter(x => x[1] !== e[1]), 3).map(x => x[1]), {xd: {t: "heard", s: e[0], en: e[1]}, reveal: e[0]})));
+  pick(N5.resp, c.rs).forEach(it => { const [q, o] = it; const opts = shuffle(o.slice()); qs.push({sec:"li", type:"即時応答 · best reply", prompt:`<button class="play" data-q="${esc(q)}">▶ Play</button><button class="play" data-q="${esc(q)}" data-slow="1">Slow</button>`, opts, ans:opts.indexOf(o[0]), ruby:true, reveal:q, why: whyFor("resp", N5.resp, it)}); });
   return qs;
 }
 let MOCK = null;
@@ -1436,7 +1454,7 @@ function renderMock(marked){
   const secs = [["lk","Vocabulary, grammar and reading"],["li","Listening"]];
   let n = 0;
   const body = secs.map(([sc, title]) => `<h2 class="sech">${title}</h2>` + MOCK.map((q, qi) => q.sec !== sc ? "" : `<fieldset class="q ${marked ? (q.pick === q.ans ? "right" : "wrong") : ""}"><legend><span class="qn">${++n}</span> ${esc(q.type)}</legend><div class="qp">${q.prompt}</div>${marked && q.reveal ? `<p class="note">You heard: ${ruby(q.reveal)}</p>` : ""}
-    <div class="opts">${q.opts.map((o, oi) => `<label class="opt ${marked && oi === q.ans ? "is" : ""} ${marked && oi === q.pick && oi !== q.ans ? "no" : ""}"><input type="radio" name="q${qi}" value="${oi}" ${q.pick === oi ? "checked" : ""} ${marked ? "disabled" : ""}><span>${q.ruby || /\[/.test(o) ? ruby(o) : esc(o)}</span></label>`).join("")}</div></fieldset>`).join("")).join("");
+    <div class="opts">${q.opts.map((o, oi) => `<label class="opt ${marked && oi === q.ans ? "is" : ""} ${marked && oi === q.pick && oi !== q.ans ? "no" : ""}"><input type="radio" name="q${qi}" value="${oi}" ${q.pick === oi ? "checked" : ""} ${marked ? "disabled" : ""}><span>${q.ruby || /\[/.test(o) ? ruby(o) : esc(o)}</span></label>`).join("")}</div>${marked && q.pick !== q.ans ? `<div class="why">${whyHTML(q, q.opts[q.pick]) || "<p>Compare your answer with the highlighted one.</p>"}</div>` : ""}</fieldset>`).join("")).join("");
   let head = "";
   if (marked) {
     const sc = s => { const q = MOCK.filter(x => x.sec === s); return q.filter(x => x.pick === x.ans).length / (q.length || 1); };
@@ -1536,7 +1554,7 @@ function loadExam(){ return EXD ? Promise.resolve(EXD) : fetch("exam5.json").the
 function exMcq(type, prompt, correct, wrong, extra){ const opts = shuffle([correct, ...wrong]); return Object.assign({sec:"lk", type, prompt, opts, ans: opts.indexOf(correct), ruby: true}, extra || {}); }
 // Grammar beyond particles (verb forms, conjunctions, question words), and mid-length reading with two questions.
 function gramQs(n){ return EXD && EXD.gram ? pick(EXD.gram, n).map(g => exMcq("文法 · grammar", `<span class="qjp">${ruby(g.s)}</span>`, g.o[0], g.o.slice(1), {why: g.why})) : []; }
-function midQs(n, both){ return EXD && EXD.mid ? pick(EXD.mid, n).flatMap(m => m.q.map((q, i) => exMcq("読解 · reading (mid-length)", (i === 0 || both ? `<div class="passage">${ruby(m.t).replace(/\n/g, "<br>")}</div>` : `<p class="note">Same passage as the question before.</p>`) + `<p class="qjp">${ruby(q.q)}</p>`, q.o[0], q.o.slice(1)))) : []; }
+function midQs(n, both){ return EXD && EXD.mid ? pick(EXD.mid, n).flatMap(m => m.q.map((q, i) => exMcq("読解 · reading (mid-length)", (i === 0 || both ? `<div class="passage">${ruby(m.t).replace(/\n/g, "<br>")}</div>` : `<p class="note">Same passage as the question before.</p>`) + `<p class="qjp">${ruby(q.q)}</p>`, q.o[0], q.o.slice(1), {why: ((WHYS.mid || [])[EXD.mid.indexOf(m)] || [])[i] || ""}))) : []; }
 function buildExam(){
   const z = {kr:0, or:0, me:0, pa:0, st:0, rd:0, lm:0, rs:0};
   const p1 = buildMock({...z, kr:7, or:5});
@@ -1551,7 +1569,7 @@ function buildExam(){
   const dl = k => pick(EXD.dlg.filter(d => d.k === k), k === "task" ? 7 : 6).forEach(d => { const opts = shuffle(d.o.slice()); p3.push({sec:"li", type: k === "task" ? "課題理解 · task" : "ポイント理解 · key point", dlg:d, opts, ans: opts.indexOf(d.o[0]), ruby:true, why:d.why}); });
   dl("task"); dl("point");
   pick(EXD.verbal, 5).forEach(v => { const opts = shuffle(v.o.slice()); p3.push({sec:"li", type:"発話表現 · what do you say?", verbal:v, opts, ans: opts.indexOf(v.o[0]), ruby:true, hide:true, why:v.why}); });
-  pick(N5.resp, 6).forEach(([q, o]) => { const opts = shuffle(o.slice()); p3.push({sec:"li", type:"即時応答 · best reply", quick:q, opts, ans: opts.indexOf(o[0]), ruby:true, hide:true}); });
+  pick(N5.resp, 6).forEach(it => { const [q, o] = it; const opts = shuffle(o.slice()); p3.push({sec:"li", type:"即時応答 · best reply", quick:q, opts, ans: opts.indexOf(o[0]), ruby:true, hide:true, why: whyFor("resp", N5.resp, it)}); });
   return [{name:"Vocabulary", jp:"言語知識（文字・語彙）", mins:20, qs:p1}, {name:"Grammar and reading", jp:"言語知識（文法）・読解", mins:40, qs:p2}, {name:"Listening", jp:"聴解", mins:30, qs:p3}];
 }
 // Real-test audio: narrator sets the scene and reads the question, the conversation plays at normal speed, the question is read again.
@@ -1630,7 +1648,7 @@ function markExam(){
     const script = q.dlg ? `<div class="passage"><p class="qjp" style="margin:0 0 6px">${ruby(q.dlg.qj)}</p>${q.dlg.lines.map(l => `<p style="margin:2px 0"><b class="note">${l[0] === "男" ? "Man" : l[0] === "女" ? "Woman" : l[0] === "先生" ? "Teacher" : esc(l[0])}</b> ${ruby(l[1])}</p>`).join("")}</div>` : q.verbal ? `<p class="qjp">${ruby(q.verbal.sj)}</p>` : q.quick ? `<p class="qjp">${ruby(q.quick)}</p>` : "";
     return `<fieldset class="q ${ok ? "right" : "wrong"}"><legend><span class="qn">${n}</span> ${esc(q.type)}</legend><div class="qp">${q.dlg || q.verbal || q.quick ? script : q.prompt}</div>
       <div class="opts">${q.opts.map((o, oi) => `<div class="opt ${oi === q.ans ? "is" : ""} ${oi === q.pick && oi !== q.ans ? "no" : ""}">${q.hide ? `<b>${oi + 1}</b> ` : ""}<span>${ruby(o)}</span></div>`).join("")}</div>
-      ${q.why ? `<p class="note" style="margin:8px 0 0">${esc(q.why)}</p>` : ""}${q.dlg || q.verbal || q.quick ? `<p><button class="play" data-rv="${n - 1}">▶ Play again</button></p>` : ""}</fieldset>`;
+      <div class="why" ${ok ? 'style="display:none"' : ""}>${whyHTML(q, q.opts[q.pick]) || "<p>Compare your answer with the highlighted one.</p>"}</div>${ok && q.why ? `<p class="note" style="margin:8px 0 0">${esc(q.why)}</p>` : ""}${q.dlg || q.verbal || q.quick ? `<p><button class="play" data-rv="${n - 1}">▶ Play again</button></p>` : ""}</fieldset>`;
   }).join("")).join("");
   $("#card").innerHTML = `<div class="score"><div class="stamp ${pass ? "" : "miss"}" style="float:right">${pass ? "合格" : "もう少し"}<small>${pass ? "pass level" : "not yet"}</small></div><p class="ask">${lk + li} / 180</p>
     <div class="bar"><div class="bl"><span>Vocabulary, grammar and reading</span><b>${lk} / 120</b></div><div class="bt"><i style="width:${lk / 1.2}%"></i><em style="left:${38 / 1.2}%"></em></div></div>
@@ -1777,7 +1795,7 @@ function renderQuiz(){
   <div class="meta"><span class="chip">${esc(q.type)}</span></div>
   <div class="qp">${q.prompt}</div>
   <div class="opts">${q.opts.map((o, oi) => `<button class="opt ${answered && oi === q.ans ? "is" : ""} ${answered && oi === QZ.picked && oi !== q.ans ? "no" : ""}" data-o="${oi}" ${answered ? "disabled" : ""}><span class="qnum">${oi + 1}</span><span>${show(o)}</span></button>`).join("")}</div>
-  ${answered ? `<div class="qfb ${ok ? "ok" : "no"}"><h3>${ok ? "正解！ Correct" : "Not quite"}</h3>${ok ? "" : `<p>The answer is 「${show(q.opts[q.ans])}」.</p>`}${q.why ? `<p>${esc(q.why)}</p>` : ""}${q.reveal ? `<p>You heard: <span lang="ja">${ruby(q.reveal)}</span> <button class="play" data-q="${esc(q.reveal)}">▶ Again</button></p>` : ""}</div><div class="row"><button class="btn" id="qz-next">${QZ.i + 1 < n ? "Next question" : "See my score"}</button></div>` : `<p class="note" style="margin-top:12px">No timer. Take as long as you need.</p>`}`;
+  ${answered ? `<div class="qfb ${ok ? "ok" : "no"}"><h3>${ok ? "正解！ Correct" : "Not quite"}</h3>${ok ? "" : `<p>The answer is 「${show(q.opts[q.ans])}」.</p>`}${whyHTML(q, q.opts[QZ.picked])}${q.reveal ? `<p>You heard: <span lang="ja">${ruby(q.reveal)}</span> <button class="play" data-q="${esc(q.reveal)}">▶ Again</button></p>` : ""}</div><div class="row"><button class="btn" id="qz-next">${QZ.i + 1 < n ? "Next question" : "See my score"}</button></div>` : `<p class="note" style="margin-top:12px">No timer. Take as long as you need.</p>`}`;
   $("#qz-x").onclick = () => { focus(false); startMode(route); };
   $("#card").querySelectorAll("[data-q]").forEach(b => b.onclick = () => speak(b.dataset.q, !!b.dataset.slow));
   $("#card").querySelectorAll("[data-o]").forEach(b => b.onclick = () => { QZ.picked = +b.dataset.o; if (QZ.picked === q.ans) QZ.r++; try { navigator.vibrate && navigator.vibrate(QZ.picked === q.ans ? 25 : [50, 60, 50]); } catch(e){} logActivity(/^c-/.test(QZ.g) ? "c" : "q", QZ.picked === q.ans ? 1 : 0, 1); save(["meta"]); renderQuiz(); });
@@ -1788,7 +1806,7 @@ function renderQuiz(){
 
 // ---------- standalone extras, backup ----------
 const STANDALONE = !!window.APP_STANDALONE;
-const APP_VERSION = "27 Dec, answers judged by sound";
+const APP_VERSION = "27 Dec, answers explained";
 const RECORD = STANDALONE && !!(navigator.mediaDevices && window.MediaRecorder);
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
@@ -1922,7 +1940,7 @@ function wireBackup(){
 // ---------- bridge for lessons.js ----------
 window.APP = { $, esc, ruby, JP, speak, toast, shuffle, rollDay, logReview, save, renderStats, knownNow, dayTotal, go, focus, stopAudio, addXP, isoDay, fmtDate, logActivity,
   streak: () => streakInfo().n, back: () => startMode(homeOf(route)), planEvent, setRoute: r => { route = r; markNav(r); }, startSession, get route(){ return route; },
-  get S(){ return S; }, get N5(){ return N5; }, get dict(){ return dict; }, get G(){ return G; }, get GI(){ return GI; },
+  get S(){ return S; }, get N5(){ return N5; }, get V(){ return V; }, get dict(){ return dict; }, get G(){ return G; }, get GI(){ return GI; },
   data: { LOGK, LOGNAME, ALLK, KINDS, FL, get N5(){ return N5; }, inScope, labelFor, weakSpots, drawTrend, events, saveFile, drill: ks => { if (ks.length) startSession(ks, "today"); }, verbTotal: () => V.reduce((n, v) => n + FORMS.filter(([f]) => v[3][f]).length, 0), dayOf: min => JP.dayNum(new Date(min * 6e4)) } };
 // ---------- boot ----------
 async function boot(){
@@ -1942,6 +1960,7 @@ async function boot(){
       i.style.transition = "none"; i.style.width = last + "%"; void i.offsetWidth; i.style.transition = "width .6s cubic-bezier(.3,.7,.2,1)"; i.style.width = to + "%"; last = to; }).observe(card, {childList: true, subtree: true});
   })();
   Promise.all([window.KANJI ? KANJI._load() : 0, window.SPEAK ? SPEAK._load() : 0]).then(() => { if (route === "today" && !busy()) renderToday(); }).catch(()=>{});
+  fetch("whys.json").then(r => r.ok ? r.json() : null).then(m => { if (m) WHYS = m; }).catch(()=>{});
   fetch("readings.json").then(r => r.ok ? r.json() : null).then(m => { if (m) JP.setReadings(m); }).catch(()=>{}); // lets answers match by sound
   fetch("voices/index.json").then(r => r.ok ? r.json() : null).then(a => { if (a) DLG_CLIPS = new Map(Object.entries(a)); }).catch(()=>{});
   if (STANDALONE) { fetch("audio/index.json").then(r => r.ok ? r.json() : null).then(a => { if (a) CLIPS = new Set(a); }).catch(()=>{}); wireDict(makeWebSpeech()); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){} if ("serviceWorker" in navigator) { const hadSW = !!navigator.serviceWorker.controller; let reloaded = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (!hadSW || reloaded) return; reloaded = true; if (busy()) { pendingReload = true; toast("An update is ready. It will load when you finish what you're doing."); } else location.reload(); }); navigator.serviceWorker.register("sw.js", {updateViaCache: "none"}).then(reg => { reg.update().catch(()=>{}); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(()=>{}); }); }).catch(()=>{}); } }
@@ -1959,6 +1978,7 @@ boot();
 <script src="kanji.js"></script>
 <script src="speak.js"></script>
 <script src="convo.js"></script>
+<script src="explain.js"></script>
 <script src="insights.js"></script>
 <script src="drills.js"></script>
 </body>

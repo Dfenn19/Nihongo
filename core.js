@@ -132,23 +132,23 @@
         const u = U[j];
         if (u.punct) { relax(i, j + 1, c, [i, j, "ok"]); continue; }
         for (const a of u.alts) if (a && R.startsWith(a, i)) relax(i + a.length, j + 1, c, [i, j, "ok"]);
-        if (READ && i < n) for (const [ni, nj] of sameSound(R, U, i, j)) relax(ni, nj, c, [i, j, "ok"]);
+        if (READ && i < n) for (const [ni, nj] of sameSound(R, U, i, j)) relax(ni, nj, c + 1e-6, [i, j, "ok"]); // a hair dearer, so a literal match is used where there is one
         relax(i, j + 1, c + u.w, [i, j, "miss"]);
         const mx = Math.max(1, ...u.alts.map(a => a.length));
         for (let k = 1; k <= mx && i + k <= n; k++) relax(i + k, j + 1, c + Math.max(u.w, 1) * (u.w > 1 ? 0.5 : 1) + (u.w > 1 ? Math.abs(k - u.w) * 0.5 : 0), [i, j, "miss"]);
       }
       if (i < n) relax(i + 1, j, c + 1, [i, j, "extra"]);
     }
-    const marks = new Array(m).fill("ok"); let extra = 0;
+    const marks = new Array(m).fill("ok"), at = new Array(m).fill(null); let extra = 0; // at: where each unit was found in what was heard
     let i = n, j = m;
     while (i > 0 || j > 0) {
       const b = bk[i][j]; if (!b) break;
-      if (b[2] === "extra") extra++; else marks[b[1]] = b[2];
+      if (b[2] === "extra") extra++; else { marks[b[1]] = b[2]; at[b[1]] = [b[0], i]; for (let x = b[1] + 1; x < j; x++) at[x] = [i, i]; }
       i = b[0]; j = b[1];
     }
     const total = U.reduce((s, u) => s + u.w, 0) || 1;
-    const score = Math.max(0, 1 - dp[n][m] / total);
-    return { score, marks, units: U, heard: said, extra };
+    const score = Math.max(0, 1 - Math.round(dp[n][m] * 1e3) / 1e3 / total);
+    return { score, marks, units: U, heard: said, extra, at, norm: R };
   }
 
   // ---- Spaced repetition (simplified SM-2) ----

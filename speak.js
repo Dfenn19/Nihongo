@@ -94,10 +94,17 @@
     let modelHTML = ruby(model);
     if (s.t === "say" && r.check && r.said) modelHTML = r.check.units.map((u, i) => { const h = u.r ? `<ruby>${esc(u.t)}<rt>${esc(u.r)}</rt></ruby>` : esc(u.t); return r.check.marks[i] === "miss" ? `<span class="x" style="color:var(--shu);text-decoration:underline wavy">${h}</span>` : h; }).join("");
     return `<div class="lx-fb ${ok ? "ok" : "no"}"><h3>${ok ? (r.pct !== undefined ? r.pct >= 100 ? `正解！ ${r.pct}%` : `Nearly · ${r.pct}%` : "正解！ Good answer") : r.said ? (r.pct !== undefined ? `${r.pct}% · try once more` : "Not quite") : "Answer"}</h3>${heard}<p>${what}</p>
-      <span class="lab">${s.t === "say" ? "The sentence" : "An example answer"}</span><p class="sent" lang="ja">${modelHTML}</p><button class="lx-play" id="sp-model">▶ Hear it</button>
+      ${whyOf(s)}<span class="lab">${s.t === "say" ? "The sentence" : "An example answer"}</span><p class="sent" lang="ja">${modelHTML}</p><button class="lx-play" id="sp-model">▶ Hear it</button>
       ${(!ok || r.pct < 100) && r.said ? `<button class="lx-play" id="sp-retry">Try again</button>` : ""}</div><button class="lx-go next" id="sp-next">${SS.i + 1 < SS.steps.length ? "Next →" : "Finish"}</button>`;
   }
+  // Why the answer wasn't right: worked out for drills; the pattern needed for open answers.
+  function whyOf(s) {
+    const r = SS.res; if (!window.EXPLAIN || !r.said || r.pct >= 100) return "";
+    let l = []; try { if (s.t === "say") l = EXPLAIN.typed(r.said, s.it.a, { en: s.it.en, pat: s.d.pat }); } catch (e) {}
+    return EXPLAIN.html(l, { h: r.ok ? "What to fix" : "Why it's not right", ask: 1 });
+  }
   function wire(s) {
+    if (SS.res && window.EXPLAIN) EXPLAIN.wire($("#card"), { target: s.t === "say" ? s.it.a : s.t === "qa" ? s.q.m : s.tn.m, said: SS.res.said, en: s.t === "say" ? s.it.en : s.t === "qa" ? s.q.en : s.tn.task, task: s.t === "say" ? "Make a sentence with the pattern " + JP.plain(s.d.pat) + " from the cue words: " + s.it.cue : s.t === "qa" ? "Answer this question about yourself, any true answer is fine: " + JP.plain(s.q.q) : "Role-play. They said: " + JP.plain(s.tn.npc) + " The learner's task: " + s.tn.task }, null);
     const say = $("#sp-say"), slow = $("#sp-slow"), ex = $("#sp-ex");
     const qText = s.t === "qa" ? s.q.q : s.t === "mis" ? s.tn.npc : null;
     if (say) say.onclick = () => A.speak(qText, false, null, s.t === "mis" ? { who: "女" } : undefined);
