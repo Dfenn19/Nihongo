@@ -187,8 +187,47 @@
   }
   const ENDS = [["ませんでしたか", "polite past negative question"], ["ませんでした", "polite past negative (“didn't”)"], ["ましょうか", "an offer (“shall I?”)"], ["ましょう", "“let's”"], ["ませんか", "an invitation (“won't you?”)"], ["ましたか", "a polite question about the past"], ["ますか", "a polite question"], ["ないでください", "“please don't”"], ["てください", "“please do”"], ["でください", "“please do”"], ["ました", "polite past"], ["ません", "polite negative"], ["ます", "polite present or future"], ["じゃありませんでした", "past negative (“wasn't”)"], ["ではありませんでした", "past negative (“wasn't”)"], ["じゃありません", "negative (“isn't”)"], ["ではありません", "negative (“isn't”)"], ["くなかったです", "past negative (“wasn't”)"], ["くないです", "negative (“isn't”)"], ["たかったです", "“wanted to”"], ["たいです", "“want to”"], ["かったです", "past (“was”)"], ["でしたか", "a question about the past"], ["ですか", "a question"], ["でした", "past (“was”)"], ["でしょう", "“probably”"], ["んです", "an explanation"], ["です", "polite present (“is”)"], ["なかった", "plain past negative"], ["ない", "plain negative"]];
   const endOf = s => { const t = s.replace(/[よね]+$/, ""); return ENDS.slice().sort((a, b) => b[0].length - a[0].length).find(e => t.endsWith(e[0])) || null; };
+  // Other answers that are just as right inside a sentence. Each group is interchangeable; a third item limits it to certain English.
+  const SAME = [
+    [["お茶[ちゃ]", "紅茶[こうちゃ]"], "お茶 usually means green or Japanese tea, and 紅茶 is black tea.", en => /\btea\b/i.test(en) && !/green|black|ceremony/i.test(en), "tea"],
+    [["食[た]べ物[もの]", "料理[りょうり]"], "食べ物 is food in general, and 料理 is cooked dishes.", en => /\bfood\b/i.test(en), "food"],
+    [["おもしろ", "楽[たの]し"], "楽しい is fun to do, and おもしろい is interesting or funny.", en => /\bfun\b/i.test(en), "fun"],
+    [["私[わたし]", "僕[ぼく]", "わたくし"]], [["うち", "家[いえ]"], "うち is your own home, and 家 (いえ) is the building."], [["方[かた]", "人[ひと]"], "方 is the polite word for a person."], [["かばん", "バッグ"]], [["パソコン", "コンピューター"]], [["切符[きっぷ]", "チケット"]], [["試験[しけん]", "テスト"]],
+    [["会社[かいしゃ]", "オフィス"], "", en => /office/i.test(en)], [["会社[かいしゃ]", "仕事[しごと]"], "会社 is the company or office, and 仕事 is the work itself.", en => /\bwork\b/i.test(en), "work"], [["友達[ともだち]", "友人[ゆうじん]"], "友人 is more formal."], [["妻[つま]", "家内[かない]"]], [["夫[おっと]", "主人[しゅじん]"]], [["だれ", "どなた"], "どなた is more polite."], [["どうして", "なぜ", "なんで"], "なぜ is more formal and なんで is casual."], [["どちら", "どっち"], "どっち is casual."],
+    [["晩[ばん]ご飯[はん]", "夕飯[ゆうはん]", "夕[ゆう]ご飯[はん]"]], [["昼[ひる]ご飯[はん]", "ランチ", "お昼[ひる]ご飯[はん]"]], [["今晩[こんばん]", "今夜[こんや]"]], [["ゆうべ", "昨夜[さくや]"]], [["喫茶店[きっさてん]", "カフェ"]], [["本屋[ほんや]", "書店[しょてん]"]], [["お寺[てら]", "寺[てら]"]], [["店[みせ]", "お店[みせ]"]], [["トイレ", "お手洗[てあら]い"], "お手洗い is more polite."], [["車[くるま]", "自動車[じどうしゃ]"]], [["服[ふく]", "洋服[ようふく]"]], [["はし", "お箸[はし]"]], [["お酒[さけ]", "酒[さけ]"]], [["辞書[じしょ]", "辞典[じてん]"]], [["ドア", "戸[と]"]],
+    [["少[すこ]し", "ちょっと"]], [["とても", "すごく"], "すごく is casual."], [["たくさん", "いっぱい"], "いっぱい is casual."], [["大切[たいせつ]", "大事[だいじ]"]], [["簡単[かんたん]", "易[やさ]しい"]], [["どのくらい", "どれくらい", "どのぐらい", "どれぐらい"]], [["いっしょに", "一緒[いっしょ]に"]], [["多分[たぶん]", "おそらく"]]
+  ];
+  const AFTER = /^(は|が|を|に|で|へ|と|も|の|や|から|まで|より|か|だけ|でも|など|な|です|でした|じゃ|では|ありません|ないです|なの|なのに|、|。|？)*$/;
+  // The model answer rewritten towards what was said, using only swaps that are equally right, plus a note for each swap used.
+  function adapt(said, target, en) {
+    let ph = target.trim().split(/\s+/), notes = []; const sc = a => { const c = JP.check(said, a.join(" ")); return c.score - c.extra * .001; }; let best = sc(ph);
+    const S = bare(said), H = hira(S), heard = x => { const b = bare(x); return S.includes(b) || H.includes(hira(b)) || H.includes(kana(x)); }; // only swap in something that was really said
+    const attempt = (i, x, note, w) => { if (best > .9995 || !heard(w || x)) return; const a = ph.slice(); a[i] = x; const v = sc(a); if (v > best + 1e-6) { ph = a; best = v; notes.push({ soft: 1, t: note }); } };
+    for (let i = 0; i < ph.length; i++) {
+      const p = bare(ph[i]), end = (ph[i].match(/[。、？！]+$/) || [""])[0], raw = ph[i].slice(0, ph[i].length - end.length), prev = i ? bare(ph[i - 1]) : "", next = ph[i + 1] ? bare(ph[i + 1]) : "", used = ph[i];
+      for (const [g, note, when, eng] of SAME) { if (when && !when(en || "")) continue;
+        for (const a of g) { const k = bare(a), stem = k === "おもしろ" || k === "楽し"; if (!p.startsWith(k) || !(stem ? /^[ぁ-ん]*$/ : AFTER).test(p.slice(k.length))) continue;
+          for (const b of g) if (b !== a && ph[i] === used) attempt(i, b + p.slice(k.length) + end, `${say({ jp: stem ? b + "い" : b })} is right here too${eng ? `, since the English only says “${eng}”` : ""}.${note ? " " + esc(note) : ""}`, b); } }
+      const now = bare(ph[i]), base = ph[i].slice(0, ph[i].length - end.length), swap = (re, to, note) => { if (re.test(base)) attempt(i, base.replace(re, to) + end, note, to); };
+      if (/へ$/.test(now)) swap(/へ$/, "に", `${q("に")} is right here too. へ points in a direction and に names the destination, but with 行く, 来る and 帰る you can use either.`);
+      else if (/に$/.test(now) && /going to takes/.test(role("に", base.replace(/に$/, ""), ph.slice(i + 1)))) swap(/に$/, "へ", `${q("へ")} is right here too. With 行く, 来る and 帰る you can use either.`);
+      if (/^会[わいうえおっ]/.test(next)) { if (/と$/.test(now)) swap(/と$/, "に", `${q("に")} is right here too: both 友達に会う and 友達と会う are fine.`); else if (/(友達|さん|人|先生|母|父)に$/.test(now)) swap(/に$/, "と", `${q("と")} is right here too: both 友達に会う and 友達と会う are fine.`); }
+      if (/を$/.test(now) && /たい(です)?$/.test(next)) swap(/を$/, "が", `${q("が")} is right here too: with 〜たい you can use either を or が.`);
+      const neg = `This is just another way to say the same negative.`;
+      swap(/じゃありません/, "ではありません", neg + " では is more formal than じゃ."); swap(/じゃありません/, "じゃないです", neg); swap(/くないです/, "くありません", neg); swap(/くなかったです/, "くありませんでした", neg);
+      if (/なければ$/.test(prev)) swap(/なりません/, "いけません", `〜なければ いけません means the same.`);
+      if (/^一度/.test(now) && prev === "もう") swap(/^一度(\[[^\]]*\])?/, "一回[いっかい]", `もう 一回 means the same.`);
+      if (/ぐらい/.test(now)) swap(/ぐらい/, "くらい", `くらい and ぐらい are the same.`);
+    }
+    return { target: ph.join(" "), notes };
+  }
   function typed(said, target, o) {
     o = o || {}; said = trim(said); if (!said) return [];
+    if (o.exact) return sentence(said, target, o).map(x => x.ok ? `You have all the right words, but the recording has them in a different order.` : x.soft ? x.ex || x.t : x);
+    const a = adapt(said, target, o.en), l = sentence(said, a.target, o);
+    return l.length ? l.slice(0, 3).concat(a.notes).slice(0, 4) : a.notes;
+  }
+  function sentence(said, target, o) {
     const c = JP.check(said, target), out = [], R = c.norm, ps = []; if (c.score > .999 && !c.extra) return [];
     // group the units into the phrases written between spaces, with what was heard in each phrase's place
     let cur = { u: [], t: "" }; const src = target.trim().split(/\s+/), raw = [];
@@ -204,7 +243,7 @@
     ps.forEach((p, k) => {
       if (!p.miss.length) return; const isLast = k === ps.length - 1, tail = tailOf(p.src), body = tail ? bare(p.src).slice(0, -tail.length) : bare(p.src), rest = ps.slice(k + 1).map(x => x.src);
       const stem = p.src.replace(/[。、？！]+$/, "").replace(new RegExp(tail + "$"), ""), tu = tail ? p.u.slice(-tail.length) : [], tMiss = tu.some(i => c.marks[i] === "miss"), bMiss = p.miss.some(i => !tu.includes(i)), h = p.heard;
-      if (!h) { if (/^(私|わたし)/.test(bare(p.src)) && tail === "は") { out.push({ soft: 1, t: `Leaving out ${q("私は")} is natural when it's clear you mean yourself.` }); return; } if (body.length > 1 && all.includes(JP.normRec(body))) { out.push(`${say({ jp: p.src.replace(/[。、]/g, "") })} is in a different place in the answer. A word that describes a noun goes before it; one that ends the sentence goes last.`); return; } const w = look(stem); out.push(`You left out ${say({ jp: p.src.replace(/[。、]/g, "") })}${w ? ` (“${first(w.en)}”${tail ? ` + ${esc(tail)}` : ""})` : ""}.`); return; }
+      if (!h) { if (/^(私|わたし)/.test(bare(p.src)) && tail === "は") { out.push({ soft: 1, t: `Leaving out ${q("私は")} is natural when it's clear you mean yourself.`, ex: `The recording also has ${q("私は")} at the start.` }); return; } if (body.length > 1 && all.includes(JP.normRec(body))) { out.push(`${say({ jp: p.src.replace(/[。、]/g, "") })} is in a different place in the answer. A word that describes a noun goes before it; one that ends the sentence goes last.`); return; } const w = look(stem); out.push(`You left out ${say({ jp: p.src.replace(/[。、]/g, "") })}${w ? ` (“${first(w.en)}”${tail ? ` + ${esc(tail)}` : ""})` : ""}.`); return; }
       if (tMiss && !bMiss) { const g = (h.match(PTAIL) || [""])[0], got = g && h.length > g.length ? g : ""; const why = role(tail, stem, rest); out.push(got && got !== tail ? `${q(got)} → ${q(tail)}: ${why}${PMEAN[got] && !why.includes(`${got} is only`) && !why.includes(`not ${got}`) ? ` ${PMEAN[got]}.` : ""}` : `You left out ${q(tail)} after ${say({ jp: stem })}. ${why}`); return; }
       const hb = tail && h.endsWith(tail) ? h.slice(0, -tail.length) : h.replace(PTAIL, m => tail ? "" : m), t = look(stem) || look(body), vf = t && t.v ? [["dict", t.v[0]], ...Object.entries(t.v[3])].find(([f, s]) => f !== t.f && [hb, h].some(x => x && right(0, x, s))) : null, w = vf ? { jp: vf[1], en: t.en, v: t.v, f: vf[0] } : look(hb) || look(h);
       if (w && t && w.v && t.v && w.v === t.v) { if (!(isLast && endSaid)) { out.push(`${say({ jp: w.v[0] })} is the right verb, but you used the ${esc(w.f && w.f !== "dict" ? FNAME(w.f) : "dictionary form")}. This needs the ${esc(t.f ? FNAME(t.f) : "dictionary form")}, ${say({ jp: stem })}.`); } return; }
@@ -216,7 +255,7 @@
     });
     if (!out.length && c.extra) { // something added that isn't in the answer
       const add = []; let i0 = 0; c.units.forEach((u, i) => { const a = c.at[i]; if (!a || u.punct) return; if (a[0] > i0) add.push([R.slice(i0, a[0]), i]); i0 = Math.max(i0, a[1]); }); if (i0 < R.length) add.push([R.slice(i0), -1]);
-      add.slice(0, 2).forEach(([x, i]) => { const pi = i < 0 ? ps.length - 1 : ps.findIndex(p => p.u.includes(i)), prev = pi > 0 ? bare(ps[pi - 1].src) : ""; if (x === "に" && /(朝|夜|晩|昼)$/.test(prev)) out.push({ soft: 1, t: `${q("に")} after ${q(prev)} is possible, but it's usually left out.` }); else if (/^(に|は|を|が|で|へ|と|も|の)$/.test(x)) out.push(x === "に" && /(昨日|きのう|今日|きょう|明日|あした|毎.|朝|夜|晩|今|先週|来週|去年|来年|今年|いつも|今朝|今晩|毎日|毎朝|毎晩|毎週)$/.test(prev) ? `You added ${q("に")} after ${q(prev)}. Words like きのう, 毎日 and 来週 don't take に. Only clock times, dates and days do.` : x === "の" ? `You added ${q("の")}. The の only goes between two nouns, not after an adjective or verb.` : `You added ${q(x)}, which isn't needed here.`); else if (/^(です|だ)$/.test(x)) out.push(`${q(x)} isn't needed after a verb or on top of the ending you already have.`); else out.push(`You added ${q(x)}, which isn't in the answer.`); }); }
+      add.slice(0, 2).forEach(([x, i]) => { const pi = i < 0 ? ps.length - 1 : ps.findIndex(p => p.u.includes(i)), prev = pi > 0 ? bare(ps[pi - 1].src) : ""; if (x === "に" && /(朝|夜|晩|昼)$/.test(prev)) out.push({ soft: 1, t: `${q("に")} after ${q(prev)} is possible, but it's usually left out.`, ex: `You added ${q("に")} after ${q(prev)}. The recording doesn't have it.` }); else if (/^(に|は|を|が|で|へ|と|も|の)$/.test(x)) out.push(x === "に" && /(昨日|きのう|今日|きょう|明日|あした|毎.|朝|夜|晩|今|先週|来週|去年|来年|今年|いつも|今朝|今晩|毎日|毎朝|毎晩|毎週)$/.test(prev) ? `You added ${q("に")} after ${q(prev)}. Words like きのう, 毎日 and 来週 don't take に. Only clock times, dates and days do.` : x === "の" ? `You added ${q("の")}. The の only goes between two nouns, not after an adjective or verb.` : `You added ${q(x)}, which isn't needed here.`); else if (/^(です|だ)$/.test(x)) out.push(`${q(x)} isn't needed after a verb or on top of the ending you already have.`); else out.push(`You added ${q(x)}, which isn't in the answer.`); }); }
     if (c.score < .35 && ps.length > 2 && !o.p && !o.pat) return [];
     if (c.score < .35 && ps.length > 2) return [`Your sentence is quite different from this answer.${o.pat ? ` Build it on ${say({ jp: o.pat })}, one part at a time, and finish with ${say({ jp: src[src.length - 1].replace(/。$/, "") })}.` : o.p ? ` Build it around ${say({ jp: o.p.t })}: ${esc(JP.plain(o.p.f).split(";")[0])}.` : ""}`].concat(out.filter(x => typeof x === "string" && /→/.test(x)).slice(0, 1));
     return out.filter(x => !x.soft).concat(out.filter(x => x.soft)).slice(0, 3);

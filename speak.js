@@ -89,7 +89,7 @@
   function resultHTML(s) {
     const r = SS.res, model = s.t === "say" ? s.it.a : s.t === "qa" ? s.q.m : s.tn.m;
     const ok = r.ok, heard = r.said ? `<p>You said: <b lang="ja">${esc(r.said)}</b></p>` : "";
-    const what = s.t === "say" ? (ok ? (r.pct >= 100 ? "That's the sentence." : "Almost. Check the underlined part, then listen and say it again.") : r.said ? "The underlined parts were missing or different." : "Here's the sentence.")
+    const what = s.t === "say" ? (ok ? (r.pct >= 100 ? r.note ? "That's right." : "That's the sentence." : "Almost. Check the underlined part, then listen and say it again.") : r.said ? "The underlined parts were missing or different." : "Here's the sentence.")
       : ok ? `You used ${esc(s.t === "qa" ? s.q.kn : "what was needed")}.` : r.said ? `The answer needed ${s.t === "qa" ? esc(s.q.kn) : "something like the example below"}.` : "Here's one way to say it.";
     let modelHTML = ruby(model);
     if (s.t === "say" && r.check && r.said) modelHTML = r.check.units.map((u, i) => { const h = u.r ? `<ruby>${esc(u.t)}<rt>${esc(u.r)}</rt></ruby>` : esc(u.t); return r.check.marks[i] === "miss" ? `<span class="x" style="color:var(--shu);text-decoration:underline wavy">${h}</span>` : h; }).join("");
@@ -99,7 +99,8 @@
   }
   // Why the answer wasn't right: worked out for drills; the pattern needed for open answers.
   function whyOf(s) {
-    const r = SS.res; if (!window.EXPLAIN || !r.said || r.pct >= 100) return "";
+    const r = SS.res; if (r.note) return `<div class="why good"><p>${r.note}</p></div>`;
+    if (!window.EXPLAIN || !r.said || r.pct >= 100) return "";
     let l = []; try { if (s.t === "say") l = EXPLAIN.typed(r.said, s.it.a, { en: s.it.en, pat: s.d.pat }); } catch (e) {}
     return EXPLAIN.html(l, { h: r.ok ? "What to fix" : "Why it's not right", ask: 1 });
   }
@@ -122,12 +123,14 @@
   async function check(s, giveUp) {
     const d = A.dict; if (d && d.active()) { try { await d.stop(); } catch (e) {} }
     const said = giveUp ? "" : ($("#ans").value || "").trim();
-    let ok = false, pct, chk = null;
-    if (s.t === "say") { chk = JP.check(said, s.it.a); pct = Math.round(100 * chk.score); ok = !!said && chk.score >= .75; }
+    let ok = false, pct, chk = null, note = "";
+    if (s.t === "say") { chk = JP.check(said, s.it.a); pct = Math.round(100 * chk.score); ok = !!said && chk.score >= .75;
+      // Another wording that is just as right counts in full, with a note.
+      if (said && pct < 100 && window.EXPLAIN) try { const l = EXPLAIN.typed(said, s.it.a, { en: s.it.en }); if (l.length && l.every(x => x.ok || x.soft)) { ok = true; pct = 100; note = l.map(x => x.t).join(" "); chk = null; } } catch (e) {} }
     else { const key = new RegExp(s.t === "qa" ? s.q.key : s.tn.key); const n = JP.normRec(said); ok = !!said && n.length >= 2 && key.test(n); }
     const first = SS.scores[SS.i] === undefined;
     SS.scores[SS.i] = Math.max(SS.scores[SS.i] || 0, ok ? (pct !== undefined ? pct / 100 : 1) : (pct || 0) / 100 * .7);
-    SS.res = { said, ok, pct, check: chk };
+    SS.res = { said, ok, pct, check: chk, note };
     if (said || giveUp) {
       const xp = ok ? (first ? 5 : 2) : 1; SS.xp += xp; A.addXP(xp); A.logActivity("sp", ok ? 1 : 0, 1);
       try { navigator.vibrate && navigator.vibrate(ok ? 25 : [50, 60, 50]); } catch (e) {}

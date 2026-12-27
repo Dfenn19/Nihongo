@@ -1215,7 +1215,7 @@ async function doCheck(giveUp){
     if (cur.kind === "w") { const w = EXPLAIN.word(said, cur.target, cur.en, styleAlt(cur.target, false)); if (w.ok) { pass(); noteHTML = w.note; } else why = w.why; }
     else if (cur.kind === "v") why = EXPLAIN.verb(said, cur.v, cur.f);
     else if (cur.kind === "k") why = EXPLAIN.reading(said, cur.target, cur.en);
-    else { why = EXPLAIN.typed(said, cur.target, {en: cur.en, p: cur.kind === "g" ? cur.p : null}); if (why.length && why.every(x => x.ok || x.soft)) { pass(); noteHTML = why.map(x => x.t).join(" "); why = []; } }
+    else { why = EXPLAIN.typed(said, cur.target, {en: cur.en, p: cur.kind === "g" ? cur.p : null, exact: cur.kind === "d"}); if (cur.kind !== "d" && why.length && why.every(x => x.ok || x.soft)) { pass(); noteHTML = why.map(x => x.t).join(" "); why = []; } }
   } catch(e) { why = []; }
   if (giveUp && cur.kind === "v" && window.EXPLAIN) try { why = EXPLAIN.verb("", cur.v, cur.f).slice(-1); } catch(e){}
   answered = r; shownAt = Date.now();
@@ -1806,7 +1806,7 @@ function renderQuiz(){
 
 // ---------- standalone extras, backup ----------
 const STANDALONE = !!window.APP_STANDALONE;
-const APP_VERSION = "27 Dec, answers explained";
+const APP_VERSION = "28 Dec, other right answers count";
 const RECORD = STANDALONE && !!(navigator.mediaDevices && window.MediaRecorder);
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
