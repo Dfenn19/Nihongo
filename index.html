@@ -930,7 +930,7 @@ function next(){
   answered = null;
   while (queue.length && !exists(queue[0])) queue.shift();
   if (!queue.length) return renderDone();
-  cur = itemFor(queue.shift());
+  cur = itemFor(queue.shift()); cardAt = Date.now(); shownAt = 0;
   renderCard(); renderSide(); renderStats();
   if (cur.kind === "d" && S.set.autoplay) speak(cur.target);
 }
@@ -1053,6 +1053,7 @@ function renderToday(){
     <div class="pg planpg" role="progressbar" aria-valuemin="0" aria-valuemax="${plan.length}" aria-valuenow="${nDone}"><i style="width:${Math.round(100 * nDone / plan.length)}%"></i></div>
     ${nDone === plan.length ? `<p class="plan-all">お疲[つか]れさま！ Everything on today's plan is done. Tomorrow's plan moves on from here.</p>`.replace(/お疲\[つか\]れさま/, "<ruby>お疲<rt>つか</rt></ruby>れさま") : ""}
     <ol class="plan rl-line">${plan.map((p, i) => { const d = isDone(p), nx = p.id === nextId; return `<li class="pl ${d ? "done" : ""} ${nx ? "next" : ""}"><button class="ck" data-tick="${p.id}" role="checkbox" aria-checked="${d}" aria-label="Mark ${esc(p.t)} as ${d ? "not done" : "done"}"><span class="sb"><small>N</small>${i + 1}</span></button><button class="pb" data-plan="${p.id}"><span><b>${esc(p.t)}</b><span>${esc(live[p.id] !== undefined && live[p.id] ? live[p.id] : p.s)}</span></span>${d ? `<span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span>` : nx ? `<span class="nx" aria-label="Next stop"><span lang="ja">次は</span>Next stop</span>` : `<span class="go">›</span>`}</button></li>`; }).join("")}</ol>
+    ${window.INSIGHTS && INSIGHTS.nudge() ? `<button class="rl-race" data-go="progress"><span>${esc(INSIGHTS.nudge())}</span><i>Progress ›</i></button>` : ""}
     <p class="note" style="margin-top:8px">Stations tick themselves when you finish them. Did one somewhere else? Tap its station number.</p>
     ${!tc.shown ? `<div class="row"><button class="btn ghostb" id="more5">Learn 5 new cards</button></div>` : ""}`;
   const L = S.log || {}, t = rollDay(), wd = (t + 3) % 7;
@@ -1191,7 +1192,7 @@ async function doCheck(giveUp){
     const polite = isPolite(cur.target), alt = cur.kind === "g" ? (polite && !politePoint ? styleAlt(cur.target, true) : null) : (!polite ? styleAlt(cur.target, false) : null);
     if (alt) { const r2 = JP.check(said, alt); if (r2.score >= .95 && r2.score > r.score) { r = Object.assign({}, r, {score: r2.score, marks: r.marks.map(() => "ok")}); styleNote = cur.kind === "g" ? "Right, in the plain form. This card's answer ends politely (〜ます/〜です), the style these sentences use, so it's worth saying it that way too." : "Right, in the polite ます form. Your Anki card lists the dictionary form, shown here."; } }
   }
-  answered = r;
+  answered = r; shownAt = Date.now();
   const lvl = r.score >= .95 ? "ok" : r.score >= .75 ? "close" : "miss";
   const stamp = giveUp ? `<div class="stamp miss" style="font-size:20px">答え<small>answer</small></div>` : lvl === "ok" ? `<div class="stamp ok">正解<small>correct</small></div>` : lvl === "close" ? `<div class="stamp close">おしい<small>close</small></div>` : `<div class="stamp miss">✕<small>not yet</small></div>`;
   try { if (navigator.vibrate) navigator.vibrate(giveUp ? 0 : lvl === "ok" ? 25 : lvl === "close" ? [20, 50, 20] : [50, 60, 50]); } catch(e){}
@@ -1217,7 +1218,8 @@ function gradeIt(g){
   if (!was) { S.day[kind]++; if (mode === "today") S.day.tn = (S.day.tn || 0) + 1; }
   if (mode === "today") S.day.td = (S.day.td || 0) + 1;
   S.srs[kind][cur.k] = JP.grade(was, g, t);
-  logReview(kind, g !== "again");
+  const sec = shownAt > cardAt && cardAt ? Math.min(300, Math.round((shownAt - cardAt) / 100) / 10) : 0;
+  logReview(kind, g !== "again", [cur.k, ["again","hard","good","easy"].indexOf(g), was ? Math.max(0, t - (was.d - was.i)) : -1, sec]);
   const xp = g === "again" ? 1 : g === "hard" ? 2 : 3; addXP(xp);
   if (sess) { sess.done++; sess.xp += xp; if (g !== "again") sess.right++; }
   if (g === "again") queue.splice(Math.min(3, queue.length), 0, cur.k);
@@ -1294,7 +1296,7 @@ function renderSettings(){
     <div class="pane" style="background:var(--panel)"><b>Test audio</b>${STANDALONE ? `<label for="s-voice" style="margin-top:8px"><div>Voice</div><select id="s-voice" style="width:auto"><option value="clips" ${s.voice !== "phone" ? "selected" : ""}>App recordings</option><option value="phone" ${s.voice === "phone" ? "selected" : ""}>Phone's voice</option></select></label>` : ""}<label for="s-dlgVoice" style="margin-top:8px"><div>Voices in conversations<span>Two voices uses recordings with a different voice for the man and the woman. The phone has only one Japanese voice.</span></div><select id="s-dlgVoice" style="width:auto"><option value="two" ${s.dlgVoice !== "phone" ? "selected" : ""}>Two voices</option><option value="phone" ${s.dlgVoice === "phone" ? "selected" : ""}>Phone's voice</option></select></label><p class="note" style="margin:4px 0 10px" id="au-rep"></p><p class="note" style="margin:0 0 10px">Conversation voices: VOICEVOX:No.7, VOICEVOX:玄野武宏, VOICEVOX:雀松朱司, VOICEVOX:九州そら.</p><div class="row" style="margin-top:0"><button class="btn ghostb" id="au-test">▶ Play 「こんにちは。日本語の練習をしましょう。」</button>${STANDALONE ? `<button class="btn ghostb" id="au-dl">Download all audio for offline (50 MB)</button>` : ""}</div>${STANDALONE ? `<p class="note" id="au-saved" style="margin:8px 0 0"></p>` : ""}
       <details class="fold"><summary>Still silent?</summary><p>Turn up the <b>media</b> volume (not the ringer). Then on the phone open <b>Settings → System → Languages → Text-to-speech output</b>, choose <b>Speech Services by Google</b>, open its settings, then <b>Install voice data</b> and download <b>Japanese</b>. The menu names can differ slightly between Android versions.</p></details></div>
     <div class="pane" style="background:var(--panel)"><b>Back up or move your progress</b><p class="note" style="margin:4px 0 10px">${S.bk ? `Last backup: ${esc(new Date(S.bk).toLocaleDateString())}. ` : "No backup saved yet. "}Copy your progress and paste it into the other copy of the app, or save a file somewhere safe. Importing combines both copies, keeping the more-practised version of each item.</p>
-      <div class="row" style="margin-top:0"><button class="btn ghostb" id="bk-copy">Copy progress</button>${STANDALONE ? `<button class="btn ghostb" id="bk-save">Save backup file</button>` : ""}<label class="btn ghostb" style="display:inline-flex;align-items:center">Open backup file<input type="file" id="bk-file" accept=".json,application/json" hidden></label></div>
+      <div class="row" style="margin-top:0"><button class="btn ghostb" id="bk-copy">Copy progress</button><button class="btn ghostb" id="bk-save">Save backup file</button><label class="btn ghostb" style="display:inline-flex;align-items:center">Open backup file<input type="file" id="bk-file" accept=".json,application/json" hidden></label></div>
       <textarea id="bk-text" class="search" style="min-height:90px;margin-top:10px;padding:10px;font-size:14px" placeholder="…or paste copied progress here"></textarea>
       <div class="row" style="margin-top:6px"><button class="btn" id="bk-imp">Import and combine</button><label class="note" style="display:flex;gap:6px;align-items:center;font-weight:400"><input type="checkbox" id="bk-rep" style="width:20px;height:20px"> Replace instead of combining</label></div><p class="note" id="bk-msg" role="status"></p>${(() => { try { return localStorage.getItem("jp-practice-prev") ? `<button class="lx-link" id="bk-undo" style="border:0;background:none;color:var(--ai);font-weight:700;padding:0">Undo the last import or reset</button>` : ""; } catch(e){ return ""; } })()}</div>
     <div class="warn"><b>Start over</b><p class="note" style="margin:4px 0 10px">Clears all your progress here. Your Anki decks aren't touched.</p><button class="btn ghostb" id="reset">Reset progress…</button><span id="rc"></span></div></div>`;
@@ -1318,7 +1320,7 @@ function renderSettings(){
     b.textContent = bad ? `Done, ${bad} failed: press again to retry` : "All audio saved for offline"; b.disabled = !bad;
   };
   $("#au-test").onclick = () => { speak("こんにちは。日本語[にほんご]の練習[れんしゅう]をしましょう。", false); setTimeout(() => $("#au-rep").textContent = audioReport(), 600); };
-  $("#reset").onclick = () => { $("#rc").innerHTML = ` <button class="btn" id="rc2" style="background:var(--shu);border-color:var(--shu)">Yes, clear everything</button>`; $("#rc2").onclick = () => { try { localStorage.setItem("jp-practice-prev", JSON.stringify(S)); } catch(e){} const keep = S.set; S = merge({set: keep}); save(); done = 0; startMode("today"); }; };
+  $("#reset").onclick = () => { $("#rc").innerHTML = ` <button class="btn" id="rc2" style="background:var(--shu);border-color:var(--shu)">Yes, clear everything</button>`; $("#rc2").onclick = () => { try { localStorage.setItem("jp-practice-prev", JSON.stringify(S)); } catch(e){} const keep = S.set; try { localStorage.removeItem(EVK); } catch(e){} EV = null; S = merge({set: keep}); save(); done = 0; startMode("today"); }; };
 }
 // ---------- N5 mock test ----------
 const pick = (a, n) => shuffle(a.slice()).slice(0, n);
@@ -1448,22 +1450,35 @@ function applySettings(){}
 
 
 // ---------- history & progress ----------
-function logReview(kind, ok){
+// Row-level study history for the Progress page, kept on this device only: [minute, item or "a:"+area, grade 0-3 (or number right), days since last seen (-1 new, -2 not a card), seconds to answer, answers in the batch].
+const EVK = "jp-events", EVMAX = 15000; let EV = null, lastLog = 0;
+function events(){ if (!EV) { try { const j = JSON.parse(localStorage.getItem(EVK) || "[]"); EV = Array.isArray(j) ? j.filter(e => Array.isArray(e) && Number.isFinite(e[0]) && typeof e[1] === "string") : []; } catch(e){ EV = []; } } return EV; }
+function logEvent(key, g, gap, sec, n){
+  const now = Date.now(), e = S.log[rollDay()], since = (now - lastLog) / 1000;
+  // Study time: the gap since the last answer, or the time on this card. Breaks over 90 seconds don't count.
+  e.sec = Math.round((e.sec || 0) + (lastLog && since <= 90 ? since : Math.min(90, sec || 5))); lastLog = now;
+  const v = events(); v.push(n > 1 ? [Math.floor(now / 6e4), key, g, gap, sec, n] : [Math.floor(now / 6e4), key, g, gap, sec]); if (v.length > EVMAX) v.splice(0, v.length - EVMAX);
+  try { localStorage.setItem(EVK, JSON.stringify(v)); } catch(x){}
+}
+let cardAt = 0, shownAt = 0; // when the card appeared, and when its answer was shown
+function logReview(kind, ok, ev){
   const d = rollDay(); S.log = S.log || {};
   const e = S.log[d] = S.log[d] || {};
+  if (ev) logEvent(ev[0], ev[1], ev[2], ev[3]); else logEvent("a:" + kind, ok ? 1 : 0, -2, 0);
   const a = e[kind] = e[kind] || [0, 0]; a[1]++; if (ok) a[0]++;
   e.kn = knownNow();
   const old = Object.keys(S.log).map(Number).filter(x => x < d - 400); old.forEach(x => delete S.log[x]);
 }
 function knownNow(){ return {g: known("g", Object.keys(S.srs.g)), k: known("k", Object.keys(S.srs.k)), w: known("w", Object.keys(S.srs.w)), v: known("v", Object.keys(S.srs.v))}; }
 // Everything that counts as practice: reviews and lesson answers (by area), N5 quizzes and tests (q), counters quizzes (c).
-const LOGK = [...ALLK, "q", "c", "kj", "sp"];
-const LOGNAME = {...KINDS, q: "N5 quizzes and tests", c: "Counters", kj: "Kanji writing", sp: "Speaking drills"};
+const LOGK = [...ALLK, "q", "c", "kj", "sp", "cv"];
+const LOGNAME = {...KINDS, q: "N5 quizzes and tests", c: "Counters", kj: "Kanji writing", sp: "Speaking drills", cv: "Conversation"};
 const dayTotal = e => { if (!e) return 0; const n = LOGK.reduce((s, k) => s + (e[k] ? e[k][1] : 0), 0); return n || (e.xp ? 1 : 0); };
 function logActivity(area, right, total){
   const d = rollDay(); S.log = S.log || {};
   const e = S.log[d] = S.log[d] || {};
   const a = e[area] = e[area] || [0, 0]; a[0] += right; a[1] += total;
+  if (total) logEvent("a:" + area, right, -2, 0, total);
 }
 function labelFor(k){
   const p = k.split(":");
@@ -1479,55 +1494,11 @@ function weakSpots(n){
   ALLK.forEach(kind => Object.entries(S.srs[kind]).forEach(([k, c]) => { if (c.l > 0 && inScope(k)) all.push({k, kind, l:c.l, miss:c.miss, s:c.s}); }));
   return all.sort((a, b) => (b.l + (b.miss ? 2 : 0)) - (a.l + (a.miss ? 2 : 0)) || b.s - a.s).slice(0, n);
 }
-function renderProgress(){
-  cur = null;
-  const t = rollDay(), L = S.log || {};
-  // streak
-  let st = 0, d = dayTotal(L[t]) ? t : t - 1; while (dayTotal(L[d])) { st++; d--; }
-  const last30 = Array.from({length:30}, (_, i) => dayTotal(L[t - i])).filter(Boolean).length;
-  const wk = Array.from({length:7}, (_, i) => L[t - i]).filter(Boolean);
-  const wkTot = wk.reduce((s, e) => s + dayTotal(e), 0), wkOk = wk.reduce((s, e) => s + LOGK.reduce((a, k) => a + (e[k] ? e[k][0] : 0), 0), 0);
-  // calendar: 18 weeks, Monday first
-  const wd = (t + 3) % 7, start = t - wd - 7 * 17;
-  const lvl = n => n === 0 ? 0 : n < 10 ? 1 : n < 30 ? 2 : n < 60 ? 3 : 4;
-  const cells = []; for (let x = start; x <= t; x++) { const n = dayTotal(L[x]); const dt = new Date(x * 864e5); cells.push(`<i class="c${lvl(n)}" title="${dt.toLocaleDateString(undefined, {timeZone:"UTC", weekday:"short", day:"numeric", month:"short"})}: ${n} answer${n === 1 ? "" : "s"}"></i>`); }
-  // accuracy by area, last 8 weeks
-  const wkOf = x => Math.floor((x + 3) / 7), tw = wkOf(t);
-  const acc = LOGK.map(kind => {
-    const w = Array.from({length:8}, () => [0, 0]);
-    for (let x = t - 62; x <= t; x++) { const e = L[x]; if (!e || !e[kind]) continue; const i = 7 - (tw - wkOf(x)); if (i >= 0) { w[i][0] += e[kind][0]; w[i][1] += e[kind][1]; } }
-    const lastI = w.map((v, i) => v[1] ? i : -1).filter(i => i >= 0).pop();
-    return {kind, w, last: lastI === undefined ? null : Math.round(100 * w[lastI][0] / w[lastI][1])};
-  });
-  // due next 7 days
-  const due = Array(7).fill(0);
-  ALLK.forEach(kind => Object.entries(S.srs[kind]).forEach(([k, c]) => { if (!inScope(k)) return; const i = Math.max(0, c.d - t); if (i < 7) due[i]++; }));
-  const dmax = Math.max(1, ...due);
-  const dayName = i => i === 0 ? "Today" : i === 1 ? "Tomorrow" : new Date((t + i) * 864e5).toLocaleDateString(undefined, {timeZone:"UTC", weekday:"short"});
-  // known growth
-  const kn = knownNow(), before = (L[t - 7] && L[t - 7].kn) || Object.entries(L).filter(([x]) => +x <= t - 7).sort((a, b) => b[0] - a[0]).map(x => x[1].kn).find(Boolean) || {g:0, k:0, w:0, v:0};
-  const tiles = [[st, st === 1 ? "day streak" : "day streak"], [last30, "days practised in the last 30"], [wkTot, "answers this week"], [wkTot ? Math.round(100 * wkOk / wkTot) + "%" : "–", "right this week"]];
-  $("#card").innerHTML = `<h1 class="h1">Your progress</h1>
-  <div class="tiles">${tiles.map(([n, l]) => `<div class="tile"><b>${n}</b><span>${l}</span></div>`).join("")}</div>
-  <h2 class="sech">Practice calendar</h2><div class="cal" role="img" aria-label="Answers per day over the last 18 weeks">${cells.join("")}</div>
-  <p class="legend note">Fewer <i class="c0"></i><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i> more answers</p><p class="note">Counts everything: reviews, lessons, quizzes, tests and the mock exam.</p>
-  <h2 class="sech">Accuracy by area</h2><p class="note">Share of answers you got right, week by week (oldest left, this week right). The dashed line is 80%, a comfortable level to aim for.</p>
-  <div class="acc">${acc.map(a => `<div class="accr"><span class="al">${esc(LOGNAME[a.kind])}</span><div class="spark"><em title="80% target"></em>${a.w.map(([r, n], i) => `<i title="${n ? Math.round(100 * r / n) + "% of " + n : "no reviews"}" style="height:${n ? Math.max(6, Math.round(100 * r / n)) : 0}%"></i>`).join("")}</div><b>${a.last === null ? "–" : a.last + "%"}</b></div>`).join("")}</div>
-  <h2 class="sech">Reviews due</h2><div class="due">${due.map((n, i) => `<div class="duer"><span>${dayName(i)}</span><div class="bt"><i style="width:${Math.round(100 * n / dmax)}%"></i></div><b>${n}</b></div>`).join("")}</div>
-  <p class="note">Today includes anything overdue. New items aren't counted here.</p>`;
-  const ws = weakSpots(10);
-  const mk = S.mock || [], qz = S.quiz || [];
-  const groups = [["vocab","Vocabulary"],["grammar","Grammar"],["reading","Reading"],["listening","Listening"]];
-  $("#side").innerHTML = `<div class="pane"><h2>Weak spots</h2><p class="note">The items you've missed most. Practising them now brings them back into shape.</p>
-  ${ws.length ? `<ol class="weak">${ws.map(w => `<li><span class="chip">${esc(KINDS[w.kind])}</span> ${esc(labelFor(w.k))}<small>missed ${w.l}×</small></li>`).join("")}</ol><div class="row"><button class="btn" id="practise-weak">Practise these ${ws.length}</button></div>` : `<p>Nothing yet. Items you miss will collect here.</p>`}
-  <h2 style="margin-top:22px">Known items this week</h2><p class="note">Right with a gap of a week or more.</p>
-  <div class="tiles sm">${[["g","Grammar"],["v","Verb forms"],["w","N5 words"],["k","N5 kanji words"]].map(([k, l]) => `<div class="tile"><b>${kn[k]}</b><span>${l}${kn[k] - (before[k]||0) > 0 ? ` · +${kn[k] - (before[k]||0)}` : ""}</span></div>`).join("")}</div>
-  <h2 style="margin-top:22px">N5 practice</h2>
-  ${groups.map(([g, l]) => { const r = qz.filter(q => q.g === g).slice(-5); const p = r.length ? Math.round(100 * r.reduce((a, q) => a + q.r, 0) / r.reduce((a, q) => a + q.n, 0)) : null; return `<div class="bar"><div class="bl"><span>${l} quizzes</span><b>${p === null ? "not tried" : p + "%"}</b></div><div class="bt"><i style="width:${p || 0}%"></i></div></div>`; }).join("")}
-  <p class="note">Average of your last five quizzes in each section.</p>
-  ${mk.length ? `<h3>Full practice tests</h3><figure class="fig trend" id="trend"><svg></svg></figure><p class="legend note"><span><i class="k1"></i> Knowledge and reading</span>　<span><i class="k2"></i> Listening</span>　<span>Dashed line: section minimum</span></p>` : ""}</div>`;
-  if ($("#practise-weak")) $("#practise-weak").onclick = () => startSession(ws.map(w => w.k), "today");
-  if (mk.length) drawTrend(mk.slice(-12));
+function renderProgress(){ cur = null; if (window.INSIGHTS) INSIGHTS.open(); }
+// Saves a file on the phone, or through Claude in the Claude version. Resolves true when it was handed over.
+async function saveFile(name, text, type){
+  if (!STANDALONE && window.claude && claude.use) { try { const d = await claude.use("downloads"); if (!d) return false; await d.save({filename: name, data: text}); return true; } catch(e){ return false; } }
+  try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); return true; } catch(e){ return false; }
 }
 function drawTrend(mk){
   const s = $("#trend svg"); if (!s) return;
@@ -1802,7 +1773,7 @@ function renderQuiz(){
 
 // ---------- standalone extras, backup ----------
 const STANDALONE = !!window.APP_STANDALONE;
-const APP_VERSION = "27 Dec, two voices in conversations";
+const APP_VERSION = "27 Dec, data insights";
 const RECORD = STANDALONE && !!(navigator.mediaDevices && window.MediaRecorder);
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
@@ -1862,7 +1833,7 @@ function wireBackup(){
   const msg = t => $("#bk-msg").textContent = t;
   const mark = () => { S.bk = Date.now(); save(["meta"]); };
   $("#bk-copy").onclick = () => navigator.clipboard.writeText(backupJSON()).then(() => { mark(); msg("Copied. Paste it into the other copy's Import box, or into a note to keep."); }, () => { $("#bk-text").value = backupJSON(); $("#bk-text").select(); msg("Couldn't copy automatically: it's in the box below, select all and copy."); });
-  if ($("#bk-save")) $("#bk-save").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([backupJSON()], {type:"application/json"})); a.download = "japanese-practice-backup-" + new Date().toLocaleDateString("en-CA") + ".json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); mark(); msg("Backup saved to your downloads."); };
+  if ($("#bk-save")) $("#bk-save").onclick = async () => { if (await saveFile("japanese-practice-backup-" + new Date().toLocaleDateString("en-CA") + ".json", backupJSON(), "application/json")) { mark(); msg("Backup saved."); } else msg("Couldn't save a file here. Use Copy progress instead."); };
   $("#bk-file").onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { $("#bk-text").value = t; msg("File loaded. Press Import to bring it in."); }); };
   $("#bk-imp").onclick = () => {
     let j; try { j = JSON.parse($("#bk-text").value); } catch(e) { return msg("That doesn't look like a progress backup."); }
@@ -1877,7 +1848,8 @@ function wireBackup(){
 // ---------- bridge for lessons.js ----------
 window.APP = { $, esc, ruby, JP, speak, toast, shuffle, rollDay, logReview, save, renderStats, knownNow, dayTotal, go, focus, stopAudio, addXP, isoDay, fmtDate, logActivity,
   streak: () => streakInfo().n, back: () => startMode(homeOf(route)), planEvent, setRoute: r => { route = r; markNav(r); }, startSession, get route(){ return route; },
-  get S(){ return S; }, get N5(){ return N5; }, get dict(){ return dict; }, get G(){ return G; }, get GI(){ return GI; } };
+  get S(){ return S; }, get N5(){ return N5; }, get dict(){ return dict; }, get G(){ return G; }, get GI(){ return GI; },
+  data: { LOGK, LOGNAME, ALLK, KINDS, FL, get N5(){ return N5; }, inScope, labelFor, weakSpots, drawTrend, events, saveFile, drill: ks => { if (ks.length) startSession(ks, "today"); }, verbTotal: () => V.reduce((n, v) => n + FORMS.filter(([f]) => v[3][f]).length, 0), dayOf: min => JP.dayNum(new Date(min * 6e4)) } };
 // ---------- boot ----------
 async function boot(){
   loadLocal();
@@ -1912,5 +1884,6 @@ boot();
 <script src="kanji.js"></script>
 <script src="speak.js"></script>
 <script src="convo.js"></script>
+<script src="insights.js"></script>
 </body>
 </html>

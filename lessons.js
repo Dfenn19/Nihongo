@@ -569,7 +569,7 @@
       R.scored++; A.logReview(q.log || "g", ok);
       const c = q.cat || "Grammar"; R.cats[c] = R.cats[c] || [0, 0]; R.cats[c][1]++; if (ok) R.cats[c][0]++;
       if (q.n4) n4Mark(q.n4, ok);
-      if (q.t === "dlg") { const m = A.S.n4 = A.S.n4 || {}; m.dl = m.dl || {}; m.dl[q.di] = ok ? 1 : 0; const S = A.S, d = A.rollDay(); S.log = S.log || {}; const e = S.log[d] = S.log[d] || {}; e.dl = (e.dl || 0) + 1; }
+      if (q.t === "dlg") { const m = A.S.n4 = A.S.n4 || {}; m.dl = m.dl || {}; m.dl[q.di] = ok ? 1 : 0; const S = A.S, d = A.rollDay(); S.log = S.log || {}; const e = S.log[d] = S.log[d] || {}; e.dl = (e.dl || 0) + 1; const lc = e.lc = e.lc || [0, 0]; lc[1]++; if (ok) lc[0]++; }
     }
     if (ok) {
       R.combo++; R.best = Math.max(R.best, R.combo);
