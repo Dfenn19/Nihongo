@@ -491,5 +491,18 @@ body.focus #card:has(.cv-log){display:flex;flex-direction:column;min-height:calc
 .cv-next{border-left:3px solid var(--shu);padding-left:10px}.cv-again{margin:18px 0 8px}
 </style>`);
 
-  window.CONVO = { open, stop, summary, start, _set: o => { sample = o; sampleTried = true; } };
+  // Used by the quick-response drill: Claude checks one spoken answer, and any fix joins the mistake log. Resolves null when Claude isn't available.
+  async function checkOne(q, said){
+    if (!await getSample()) return null;
+    const v = await ask(`You are a Japanese teacher. David (Minna no Nihongo lesson ${lessonN()}, aiming for JLPT N5 then N4) is doing a quick-response drill: he hears a question and answers out loud within a few seconds. His answer was captured by voice typing.
+Question: ${JP_plain(q)}
+His answer: ${JSON.stringify(said)}
+
+Return only one JSON object: {"ok": true if the answer is correct, natural enough and fits the question, "better": "if ok but stiff or very short: one slightly fuller natural version, otherwise empty", "fixes": [{"wrong": "the exact part that is wrong", "right": "the corrected sentence (reading in square brackets straight after every word with kanji)", "why": "plain English, at most 20 words", "cat": "particle | verb-form | tense | politeness | word-choice | word-order | vocab | other", "key": "a short reusable English label for this kind of mistake", "gid": "the id from the grammar list, or null"}]}
+At most 2 fixes, particles and verb forms first. Ignore punctuation, kana instead of kanji, and homophones from voice typing. Short answers are fine in speech. No romaji.
+Grammar list (id: pattern (meaning)):
+${grammarList()}`);
+    const ch = clean(Object.assign({}, v, {english_input: false})); logMistakes(ch); save(); return ch;
+  }
+  window.CONVO = { checkOne, open, stop, summary, start, _set: o => { sample = o; sampleTried = true; } };
 })();
