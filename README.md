@@ -31,3 +31,7 @@ To update the app, upload the changed files to the repository again. The install
 ## Voices
 
 The listening conversations use recordings made with VOICEVOX (https://voicevox.hiroshiba.jp/), non-commercial use. Credits: VOICEVOX:No.7, VOICEVOX:玄野武宏, VOICEVOX:雀松朱司, VOICEVOX:九州そら.
+
+## Kanji readings
+
+`readings.json` comes from the KANJIDIC and EDICT dictionary files, the property of the Electronic Dictionary Research and Development Group (https://www.edrdg.org/), used under the Group's licence.

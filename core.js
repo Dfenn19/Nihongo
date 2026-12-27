@@ -69,13 +69,13 @@
     for (const p of parse(target)) {
       if (p.r) {
         const k = toHira(numK(wide(p.t))), r = toHira(p.r);
-        u.push({ t: p.t, r: p.r, alts: [k, r], w: r.length });
+        u.push({ t: p.t, r: p.r, alts: [k, r], read: r, w: r.length });
       } else {
         for (const ch of numK(p.t)) {
           const n = toHira(wide(ch));
           if (PUNCT.test(ch)) { PUNCT.lastIndex = 0; u.push({ t: ch, alts: [], w: 0, punct: true }); continue; }
           PUNCT.lastIndex = 0;
-          u.push({ t: ch, alts: [n], w: 1 });
+          u.push({ t: ch, alts: [n], read: n, w: 1 });
         }
       }
     }
@@ -83,6 +83,42 @@
   }
 
   // Edit-distance alignment between what was said/typed and the target.
+  // Answers are judged by sound. Voice typing often picks another kanji with the same reading (聴きます for 聞きます, 暑い for 熱い),
+  // so written text also matches when it can be read exactly like the target. READ holds each kanji's readings (KANJIDIC).
+  let READ = null;
+  const KJ = /[一-鿿々]/, VOICED = {}, HALF = {};
+  "かきくけこさしすせそたちつてとはひふへほ".split("").forEach((c, i) => VOICED[c] = "がぎぐげござじずぜぞだぢづでどばびぶべぼ"[i]);
+  "はひふへほ".split("").forEach((c, i) => HALF[c] = "ぱぴぷぺぽ"[i]);
+  function setReadings(m) { READ = {}; for (const k in m) READ[k] = m[k].split("|"); }
+  // Every way of reading the text at i, as [reading, next position]. Kanji inside a word may be voiced (人々) or shortened (学校).
+  function readAt(R, i, inside) {
+    const out = [];
+    for (let len = 4; len > 1; len--) { const w = R.slice(i, i + len); if (w.length === len && READ[w]) READ[w].forEach(r => out.push([r, i + len])); }
+    let c = R[i]; if (c === "々" && i) c = R[i - 1];
+    (READ[c] || []).forEach(r => {
+      const v = [r]; if (inside) { if (VOICED[r[0]]) v.push(VOICED[r[0]] + r.slice(1)); if (HALF[r[0]]) v.push(HALF[r[0]] + r.slice(1)); }
+      if (R[i + 1] && KJ.test(R[i + 1])) v.slice().forEach(x => { if (x.length > 1 && /[つくちき]$/.test(x)) v.push(x.slice(0, -1) + "っ"); });
+      v.forEach(x => out.push([x, i + 1]));
+    });
+    return out;
+  }
+  // Where text starting at i lines up by sound with whole units starting at j: a list of [next i, next j].
+  function sameSound(R, U, i, j) {
+    const ends = [], seen = new Set();
+    (function go(hi, uj, off, kan, steps) {
+      const key = hi + "," + uj + "," + off + "," + kan; if (seen.has(key) || steps > 10) return; seen.add(key);
+      while (uj < U.length && U[uj].punct) uj++;
+      if (off === 0 && kan && hi > i) ends.push([hi, uj]);
+      if (uj >= U.length || hi >= R.length) return;
+      const feed = (r, nx, k) => { // use up the reading r against the units
+        let u = uj, o = off;
+        for (let p = 0; p < r.length;) { while (u < U.length && U[u].punct) u++; if (u >= U.length) return; const t = U[u].read, n = Math.min(r.length - p, t.length - o); if (t.substr(o, n) !== r.substr(p, n)) return; p += n; o += n; if (o === t.length) { u++; o = 0; } }
+        go(nx, u, o, kan || k, steps + 1);
+      };
+      if (KJ.test(R[hi])) readAt(R, hi, hi > i && KJ.test(R[hi - 1])).forEach(([r, nx]) => feed(r, nx, 1)); else feed(R[hi], hi + 1, 0);
+    })(i, j, 0, 0, 0);
+    return ends;
+  }
   function check(said, target) {
     const R = normRec(said, target), U = units(target);
     const n = R.length, m = U.length, INF = 1e9;
@@ -96,6 +132,7 @@
         const u = U[j];
         if (u.punct) { relax(i, j + 1, c, [i, j, "ok"]); continue; }
         for (const a of u.alts) if (a && R.startsWith(a, i)) relax(i + a.length, j + 1, c, [i, j, "ok"]);
+        if (READ && i < n) for (const [ni, nj] of sameSound(R, U, i, j)) relax(ni, nj, c, [i, j, "ok"]);
         relax(i, j + 1, c + u.w, [i, j, "miss"]);
         const mx = Math.max(1, ...u.alts.map(a => a.length));
         for (let k = 1; k <= mx && i + k <= n; k++) relax(i + k, j + 1, c + Math.max(u.w, 1) * (u.w > 1 ? 0.5 : 1) + (u.w > 1 ? Math.abs(k - u.w) * 0.5 : 0), [i, j, "miss"]);
@@ -131,6 +168,6 @@
     return card;
   }
 
-  const api = { parse, plain, kana, normRec, units, check, dayNum, grade, toHira };
+  const api = { parse, plain, kana, normRec, units, check, setReadings, dayNum, grade, toHira };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.JP = api;
 })(this);

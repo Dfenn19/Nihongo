@@ -89,13 +89,13 @@
   function resultHTML(s) {
     const r = SS.res, model = s.t === "say" ? s.it.a : s.t === "qa" ? s.q.m : s.tn.m;
     const ok = r.ok, heard = r.said ? `<p>You said: <b lang="ja">${esc(r.said)}</b></p>` : "";
-    const what = s.t === "say" ? (ok ? "That's the sentence." : r.said ? "The underlined parts were missing or different." : "Here's the sentence.")
+    const what = s.t === "say" ? (ok ? (r.pct >= 100 ? "That's the sentence." : "Almost. Check the underlined part, then listen and say it again.") : r.said ? "The underlined parts were missing or different." : "Here's the sentence.")
       : ok ? `You used ${esc(s.t === "qa" ? s.q.kn : "what was needed")}.` : r.said ? `The answer needed ${s.t === "qa" ? esc(s.q.kn) : "something like the example below"}.` : "Here's one way to say it.";
     let modelHTML = ruby(model);
     if (s.t === "say" && r.check && r.said) modelHTML = r.check.units.map((u, i) => { const h = u.r ? `<ruby>${esc(u.t)}<rt>${esc(u.r)}</rt></ruby>` : esc(u.t); return r.check.marks[i] === "miss" ? `<span class="x" style="color:var(--shu);text-decoration:underline wavy">${h}</span>` : h; }).join("");
-    return `<div class="lx-fb ${ok ? "ok" : "no"}"><h3>${ok ? (r.pct !== undefined ? `正解！ ${r.pct}%` : "正解！ Good answer") : r.said ? (r.pct !== undefined ? `${r.pct}% · try once more` : "Not quite") : "Answer"}</h3>${heard}<p>${what}</p>
+    return `<div class="lx-fb ${ok ? "ok" : "no"}"><h3>${ok ? (r.pct !== undefined ? r.pct >= 100 ? `正解！ ${r.pct}%` : `Nearly · ${r.pct}%` : "正解！ Good answer") : r.said ? (r.pct !== undefined ? `${r.pct}% · try once more` : "Not quite") : "Answer"}</h3>${heard}<p>${what}</p>
       <span class="lab">${s.t === "say" ? "The sentence" : "An example answer"}</span><p class="sent" lang="ja">${modelHTML}</p><button class="lx-play" id="sp-model">▶ Hear it</button>
-      ${!ok && r.said ? `<button class="lx-play" id="sp-retry">Try again</button>` : ""}</div><button class="lx-go next" id="sp-next">${SS.i + 1 < SS.steps.length ? "Next →" : "Finish"}</button>`;
+      ${(!ok || r.pct < 100) && r.said ? `<button class="lx-play" id="sp-retry">Try again</button>` : ""}</div><button class="lx-go next" id="sp-next">${SS.i + 1 < SS.steps.length ? "Next →" : "Finish"}</button>`;
   }
   function wire(s) {
     const say = $("#sp-say"), slow = $("#sp-slow"), ex = $("#sp-ex");

@@ -1788,7 +1788,7 @@ function renderQuiz(){
 
 // ---------- standalone extras, backup ----------
 const STANDALONE = !!window.APP_STANDALONE;
-const APP_VERSION = "27 Dec, quick response, dictation and sync";
+const APP_VERSION = "27 Dec, answers judged by sound";
 const RECORD = STANDALONE && !!(navigator.mediaDevices && window.MediaRecorder);
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
@@ -1942,6 +1942,7 @@ async function boot(){
       i.style.transition = "none"; i.style.width = last + "%"; void i.offsetWidth; i.style.transition = "width .6s cubic-bezier(.3,.7,.2,1)"; i.style.width = to + "%"; last = to; }).observe(card, {childList: true, subtree: true});
   })();
   Promise.all([window.KANJI ? KANJI._load() : 0, window.SPEAK ? SPEAK._load() : 0]).then(() => { if (route === "today" && !busy()) renderToday(); }).catch(()=>{});
+  fetch("readings.json").then(r => r.ok ? r.json() : null).then(m => { if (m) JP.setReadings(m); }).catch(()=>{}); // lets answers match by sound
   fetch("voices/index.json").then(r => r.ok ? r.json() : null).then(a => { if (a) DLG_CLIPS = new Map(Object.entries(a)); }).catch(()=>{});
   if (STANDALONE) { fetch("audio/index.json").then(r => r.ok ? r.json() : null).then(a => { if (a) CLIPS = new Set(a); }).catch(()=>{}); wireDict(makeWebSpeech()); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){} if ("serviceWorker" in navigator) { const hadSW = !!navigator.serviceWorker.controller; let reloaded = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (!hadSW || reloaded) return; reloaded = true; if (busy()) { pendingReload = true; toast("An update is ready. It will load when you finish what you're doing."); } else location.reload(); }); navigator.serviceWorker.register("sw.js", {updateViaCache: "none"}).then(reg => { reg.update().catch(()=>{}); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(()=>{}); }); }).catch(()=>{}); } }
   else if (window.claude && claude.use) {
