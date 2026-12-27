@@ -665,8 +665,8 @@ function speakBrowser(text, slow, then, o){
     const u = new SpeechSynthesisUtterance(text);
     const v = mode.voice && jaVoices.find(x => (x.voiceURI || x.name) === mode.voice);
     if (v) u.voice = v;
-    // Normal speed is the real test's speed. Pitch stays natural unless "lower and higher pitch" is on in Settings.
-    u.lang = "ja-JP"; u.rate = slow ? .75 : 1; u.volume = 1; u.pitch = !S.set.dlgPitch ? 1 : o.who === "男" ? .85 : o.who === "女" || o.who === "先生" ? 1.15 : 1;
+    // Normal speed is the real test's speed.
+    u.lang = "ja-JP"; u.rate = slow ? .75 : 1; u.volume = 1; u.pitch = 1;
     let started = false, failed = false;
     u.onstart = () => { started = true; if (JSON.stringify(voiceMode) !== JSON.stringify(mode)) { voiceMode = mode; try { localStorage.setItem("jp-voice-mode", JSON.stringify(mode)); } catch(e){} } };
     u.onend = () => { if (liveUtter === u) liveUtter = null; if (started && then) then(); };
@@ -681,7 +681,7 @@ function speakBrowser(text, slow, then, o){
 }
 let CLIPS = null, curClip = null;
 function fnv(s){ let h = 0x811c9dc5; for (const b of new TextEncoder().encode(s)) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, "0"); }
-function stopAudio(){ try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch(e){} if (curClip) { curClip.pause(); curClip = null; } }
+function stopAudio(){ dlgSeq++; try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch(e){} if (curClip) { curClip.pause(); curClip = null; } }
 // Plays an app recording. If it can't (not saved offline, network gone), falls back to the phone's voice so nothing goes silent.
 function clipPlay(text, slow, then, fail, fallback){
   stopAudio();
@@ -701,8 +701,35 @@ function playClipAny(text, slow, then, fail){
   if (!CLIPS || !CLIPS.has(fnv(text))) return false;
   return clipPlay(text, slow, then, fail, null);
 }
+// Conversations have their own recordings with a different voice for each speaker (made with VOICEVOX; credits in Settings).
+// The installed app plays single files; the Claude version unpacks them from a few bundles.
+let DLG_CLIPS = null; const dlgPacks = {};
+const dlgKey = (who, text) => fnv("v1|" + who + "|" + text);
+function dlgSrc(id){
+  if (STANDALONE) return Promise.resolve("audio/" + id + ".mp3");
+  const n = DLG_CLIPS.get(id);
+  return (dlgPacks[n] || (dlgPacks[n] = fetch("voices/" + n + ".json").then(r => { if (!r.ok) throw 0; return r.json(); }).catch(e => { delete dlgPacks[n]; throw e; })))
+    .then(p => "data:audio/mpeg;base64," + p[id]);
+}
+let dlgSeq = 0;
+function playVoiced(text, slow, then, o, src){
+  const id = dlgKey(o.who, text);
+  if (!DLG_CLIPS || S.set.dlgVoice === "phone" || !DLG_CLIPS.has(id)) return false;
+  stopAudio(); const my = ++dlgSeq;
+  const back = () => { if (my === dlgSeq) speakPhone(voiceText(src), slow, then, Object.assign({clip: text}, o)); };
+  dlgSrc(id).then(u => {
+    if (my !== dlgSeq) return;
+    const a = new Audio(u); a.preservesPitch = true; a.playbackRate = slow ? .75 : 1;
+    a.onended = () => { if (curClip === a) curClip = null; if (then) then(); };
+    curClip = a;
+    a.play().catch(() => { if (curClip !== a) return; curClip = null; back(); });
+  }).catch(back);
+  return true;
+}
 function speak(s, slow, then, o){
   const text = speakText(s); slow = slow ?? S.set.slow; o = o || {};
+  if (o.who && playVoiced(text, slow, then, o, s)) return;
+  dlgSeq++; if (curClip) stopAudio();
   if (!o.who && playClip(text, slow, then, Object.assign({src: s}, o))) return;
   if (phoneFailed && playClipAny(text, slow, then, o.fail)) return;
   speakPhone(voiceText(s), slow, then, Object.assign({clip: text}, o));
@@ -1264,7 +1291,7 @@ function renderSettings(){
     <label for="s-furi"><div>Show furigana on answers</div><input id="s-furi" type="checkbox" ${s.furi?"checked":""}></label>
     <label for="s-auto"><div>Play audio automatically</div><input id="s-auto" type="checkbox" ${s.autoplay?"checked":""}></label>
     <label for="s-slow"><div>Slow audio by default<span>Leave this off: normal speed is the real test's speed. Use the Slow button only to check something you missed.</span></div><input id="s-slow" type="checkbox" ${s.slow?"checked":""}></label>
-    <div class="pane" style="background:var(--panel)"><b>Test audio</b>${STANDALONE ? `<label for="s-voice" style="margin-top:8px"><div>Voice</div><select id="s-voice" style="width:auto"><option value="clips" ${s.voice !== "phone" ? "selected" : ""}>App recordings</option><option value="phone" ${s.voice === "phone" ? "selected" : ""}>Phone's voice</option></select></label>` : ""}<label for="s-dlgPitch" style="margin-top:8px"><div>Lower and higher pitch for the man and the woman in conversations<span>Chrome only lets web apps use one Japanese voice, so this shifts its pitch. It tells the speakers apart but sounds less natural. Off keeps the natural voice; the transcript shows who's speaking.</span></div><input id="s-dlgPitch" type="checkbox" ${s.dlgPitch ? "checked" : ""}></label><p class="note" style="margin:4px 0 10px" id="au-rep"></p><div class="row" style="margin-top:0"><button class="btn ghostb" id="au-test">▶ Play 「こんにちは。日本語の練習をしましょう。」</button>${STANDALONE ? `<button class="btn ghostb" id="au-dl">Download all audio for offline (40 MB)</button>` : ""}</div>${STANDALONE ? `<p class="note" id="au-saved" style="margin:8px 0 0"></p>` : ""}
+    <div class="pane" style="background:var(--panel)"><b>Test audio</b>${STANDALONE ? `<label for="s-voice" style="margin-top:8px"><div>Voice</div><select id="s-voice" style="width:auto"><option value="clips" ${s.voice !== "phone" ? "selected" : ""}>App recordings</option><option value="phone" ${s.voice === "phone" ? "selected" : ""}>Phone's voice</option></select></label>` : ""}<label for="s-dlgVoice" style="margin-top:8px"><div>Voices in conversations<span>Two voices uses recordings with a different voice for the man and the woman. The phone has only one Japanese voice.</span></div><select id="s-dlgVoice" style="width:auto"><option value="two" ${s.dlgVoice !== "phone" ? "selected" : ""}>Two voices</option><option value="phone" ${s.dlgVoice === "phone" ? "selected" : ""}>Phone's voice</option></select></label><p class="note" style="margin:4px 0 10px" id="au-rep"></p><p class="note" style="margin:0 0 10px">Conversation voices: VOICEVOX:No.7, VOICEVOX:玄野武宏, VOICEVOX:雀松朱司, VOICEVOX:九州そら.</p><div class="row" style="margin-top:0"><button class="btn ghostb" id="au-test">▶ Play 「こんにちは。日本語の練習をしましょう。」</button>${STANDALONE ? `<button class="btn ghostb" id="au-dl">Download all audio for offline (40 MB)</button>` : ""}</div>${STANDALONE ? `<p class="note" id="au-saved" style="margin:8px 0 0"></p>` : ""}
       <details class="fold"><summary>Still silent?</summary><p>Turn up the <b>media</b> volume (not the ringer). Then on the phone open <b>Settings → System → Languages → Text-to-speech output</b>, choose <b>Speech Services by Google</b>, open its settings, then <b>Install voice data</b> and download <b>Japanese</b>. The menu names can differ slightly between Android versions.</p></details></div>
     <div class="pane" style="background:var(--panel)"><b>Back up or move your progress</b><p class="note" style="margin:4px 0 10px">${S.bk ? `Last backup: ${esc(new Date(S.bk).toLocaleDateString())}. ` : "No backup saved yet. "}Copy your progress and paste it into the other copy of the app, or save a file somewhere safe. Importing combines both copies, keeping the more-practised version of each item.</p>
       <div class="row" style="margin-top:0"><button class="btn ghostb" id="bk-copy">Copy progress</button>${STANDALONE ? `<button class="btn ghostb" id="bk-save">Save backup file</button>` : ""}<label class="btn ghostb" style="display:inline-flex;align-items:center">Open backup file<input type="file" id="bk-file" accept=".json,application/json" hidden></label></div>
@@ -1273,18 +1300,19 @@ function renderSettings(){
     <div class="warn"><b>Start over</b><p class="note" style="margin:4px 0 10px">Clears all your progress here. Your Anki decks aren't touched.</p><button class="btn ghostb" id="reset">Reset progress…</button><span id="rc"></span></div></div>`;
   $("#side").innerHTML = `<div class="pane"><h2>Speaking tips</h2>${STANDALONE ? `<p><b>Microphone:</b> the red button uses Chrome's own Japanese speech recognition, which needs an internet connection. Everything else works offline.</p><p><b>Record yourself:</b> after checking an answer, record yourself saying it, then play the native audio followed by your recording.</p>` : `<p><b>On the Pixel:</b> open this page in Chrome for the red microphone button and the clearest Japanese voice. In the Claude app, use Gboard's microphone with the Japanese keyboard instead.</p>`}<p><b>What the check can and can't hear:</b> it checks that a Japanese speech recogniser understood the right words. It won't judge your accent or pitch, so use Hear it and repeat along with it.</p><p class="note">App version ${APP_VERSION}${STANDALONE ? "" : " (Claude app copy)"}.</p><p class="note">${V.length} verbs and ${P.length} phrases loaded from your Anki export, plus ${G.length} grammar points for lessons 1–50, ${N5.words.length} N5 words and ${N5.kanji.length} N5 kanji.</p></div>`;
   const bind = (id, key, num) => $(id).onchange = e => { s[key] = e.target.type === "checkbox" ? e.target.checked : num ? Math.max(0, +e.target.value||0) : e.target.value; save(["meta"]); renderStats(); };
-  bind("#s-daily","daily",1); bind("#s-newTotal","newTotal",1); bind("#s-lesson","lesson",1); bind("#s-newg","newg",1); bind("#s-newv","newv",1); bind("#s-newp","newp",1); bind("#s-newd","newd",1); bind("#s-neww","neww",1); bind("#s-newk","newk",1); bind("#s-furi","furi"); bind("#s-auto","autoplay"); bind("#s-slow","slow"); bind("#s-dlgPitch","dlgPitch"); bind("#s-pace","pace");
+  bind("#s-daily","daily",1); bind("#s-newTotal","newTotal",1); bind("#s-lesson","lesson",1); bind("#s-newg","newg",1); bind("#s-newv","newv",1); bind("#s-newp","newp",1); bind("#s-newd","newd",1); bind("#s-neww","neww",1); bind("#s-newk","newk",1); bind("#s-furi","furi"); bind("#s-auto","autoplay"); bind("#s-slow","slow"); bind("#s-pace","pace");
   const themeNote = () => { const el = $("#s-theme-note"); if (!el || !window.THEME) return; const m = THEME.mode(), t = THEME.times(), hm = d => d.toLocaleTimeString("en-AU", {hour: "numeric", minute: "2-digit"});
     el.textContent = m === "auto" ? (t.fixed ? `Light from ${hm(t.rise)}, dark from ${hm(t.set)}.` : `Light from sunrise (${hm(t.rise)} today), dark from sunset (${hm(t.set)}).`) : m === "system" ? "Matches your phone's dark theme setting." : m === "light" ? "Light all the time." : "Dark all the time."; };
   themeNote();
   if ($("#s-theme")) $("#s-theme").onchange = e => { if (window.THEME) THEME.set(e.target.value); s.theme = e.target.value; save(["meta"]); themeNote(); };
   wireBackup();
   $("#au-rep").textContent = audioReport();
-  if ($("#au-saved") && window.caches && CLIPS) caches.open("nihongo-audio-v1").then(c => c.keys()).then(k => { const el = $("#au-saved"); if (el) el.textContent = `${k.length.toLocaleString("en-AU")} of ${CLIPS.size.toLocaleString("en-AU")} recordings saved on this phone for offline use. App updates keep them.`; }).catch(()=>{});
+  if ($("#au-saved") && window.caches && CLIPS) caches.open("nihongo-audio-v1").then(c => c.keys()).then(k => { const el = $("#au-saved"); if (el) el.textContent = `${k.length.toLocaleString("en-AU")} of ${(CLIPS.size + (DLG_CLIPS ? DLG_CLIPS.size : 0)).toLocaleString("en-AU")} recordings saved on this phone for offline use. App updates keep them.`; }).catch(()=>{});
+  if ($("#s-dlgVoice")) $("#s-dlgVoice").onchange = e => { s.dlgVoice = e.target.value; save(["meta"]); };
   if ($("#s-voice")) $("#s-voice").onchange = e => { s.voice = e.target.value; save(["meta"]); $("#au-rep").textContent = audioReport(); };
   if ($("#au-dl")) $("#au-dl").onclick = async () => {
     const b = $("#au-dl"); if (!CLIPS || !window.caches) return; b.disabled = true;
-    const ids = [...CLIPS], c = await caches.open("nihongo-audio-v1");
+    const ids = [...CLIPS, ...(DLG_CLIPS ? DLG_CLIPS.keys() : [])], c = await caches.open("nihongo-audio-v1");
     let n = 0, bad = 0;
     for (let i = 0; i < ids.length; i += 12) { await Promise.all(ids.slice(i, i + 12).map(id => c.match(new URL("audio/" + id + ".mp3", location.href).href).then(hit => hit || fetch("audio/" + id + ".mp3").then(r => { if (r.status !== 200) throw 0; return c.put(new URL("audio/" + id + ".mp3", location.href).href, r); })).catch(() => bad++))); n = Math.min(ids.length, i + 12); b.textContent = `Downloading… ${n} / ${ids.length}`; }
     b.textContent = bad ? `Done, ${bad} failed: press again to retry` : "All audio saved for offline"; b.disabled = !bad;
@@ -1774,7 +1802,7 @@ function renderQuiz(){
 
 // ---------- standalone extras, backup ----------
 const STANDALONE = !!window.APP_STANDALONE;
-const APP_VERSION = "26 Dec, Done after practice fixed";
+const APP_VERSION = "27 Dec, two voices in conversations";
 const RECORD = STANDALONE && !!(navigator.mediaDevices && window.MediaRecorder);
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
@@ -1868,6 +1896,7 @@ async function boot(){
       i.style.transition = "none"; i.style.width = last + "%"; void i.offsetWidth; i.style.transition = "width .6s cubic-bezier(.3,.7,.2,1)"; i.style.width = to + "%"; last = to; }).observe(card, {childList: true, subtree: true});
   })();
   Promise.all([window.KANJI ? KANJI._load() : 0, window.SPEAK ? SPEAK._load() : 0]).then(() => { if (route === "today" && !busy()) renderToday(); }).catch(()=>{});
+  fetch("voices/index.json").then(r => r.ok ? r.json() : null).then(a => { if (a) DLG_CLIPS = new Map(Object.entries(a)); }).catch(()=>{});
   if (STANDALONE) { fetch("audio/index.json").then(r => r.ok ? r.json() : null).then(a => { if (a) CLIPS = new Set(a); }).catch(()=>{}); wireDict(makeWebSpeech()); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){} if ("serviceWorker" in navigator) { const hadSW = !!navigator.serviceWorker.controller; let reloaded = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (!hadSW || reloaded) return; reloaded = true; if (busy()) { pendingReload = true; toast("An update is ready. It will load when you finish what you're doing."); } else location.reload(); }); navigator.serviceWorker.register("sw.js", {updateViaCache: "none"}).then(reg => { reg.update().catch(()=>{}); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(()=>{}); }); }).catch(()=>{}); } }
   else if (window.claude && claude.use) {
     claude.use("dictation").then(d => wireDict(d)).catch(()=>{});

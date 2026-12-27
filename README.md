@@ -27,3 +27,7 @@ Use **Save backup file** now and then to keep a copy of your progress.
 ## Updating
 
 To update the app, upload the changed files to the repository again. The installed app picks up the new version the next time it's opened online.
+
+## Voices
+
+The listening conversations use recordings made with VOICEVOX (https://voicevox.hiroshiba.jp/), non-commercial use. Credits: VOICEVOX:No.7, VOICEVOX:玄野武宏, VOICEVOX:雀松朱司, VOICEVOX:九州そら.
