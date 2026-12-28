@@ -1231,7 +1231,7 @@ async function doCheck(giveUp){
   $("#res").innerHTML = `<div class="res"><div><p class="ans ${S.set.furi?"":"nofuri"}">${ans}</p><p class="en">${en}</p>
     <p><button class="play" data-a="n">▶ Hear it</button><button class="play" data-a="s">Slow</button>${RECORD ? `<button class="play" id="recb">● Record yourself</button><button class="play" id="cmpb" hidden>▶ Native, then you</button>` : ""}</p>
     ${said ? `<p class="heard">You said: <b>${esc(said)}</b></p>` : ""}${styleNote ? `<p class="note" style="margin-top:6px">${esc(styleNote)}</p>` : ""}</div>${stamp}
-    ${window.EXPLAIN ? `<div class="whyw">${noteHTML ? `<div class="why good"><p>${noteHTML}</p></div>` : ""}${EXPLAIN.html(why, {h: giveUp ? "How it's made" : lvl === "miss" ? "Why it's not right" : "What to fix", ask: !!said && r.score < .999})}</div>` : ""}
+    ${window.EXPLAIN ? `<div class="whyw">${noteHTML ? `<div class="why good"><p>${noteHTML}</p></div>` : ""}${EXPLAIN.html(why, {h: giveUp ? "How it's made" : lvl === "miss" ? "Why it's not right" : "What to fix", ask: !!said && r.score < .999, target: /^[gpd]$/.test(cur.kind) ? cur.target : "", open: lvl === "miss"})}</div>` : ""}
     <div class="grades">${[["again","Missed"],["hard","Hard"],["good","Got it"],["easy","Easy"]].map(([g,l]) => `<button data-g="${g}" class="${g===sug?"sug":""}">${l}<small>${lab(g)}</small></button>`).join("")}</div></div>`;
   document.querySelectorAll("[data-a]").forEach(b => b.onclick = () => speak(cur.target, b.dataset.a === "s"));
   document.querySelectorAll("[data-g]").forEach(b => b.onclick = () => gradeIt(b.dataset.g));
@@ -1806,7 +1806,7 @@ function renderQuiz(){
 
 // ---------- standalone extras, backup ----------
 const STANDALONE = !!window.APP_STANDALONE;
-const APP_VERSION = "28 Dec, other right answers count";
+const APP_VERSION = "29 Dec, fuller explanations";
 const RECORD = STANDALONE && !!(navigator.mediaDevices && window.MediaRecorder);
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;

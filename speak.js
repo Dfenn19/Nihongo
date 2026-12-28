@@ -102,7 +102,7 @@
     const r = SS.res; if (r.note) return `<div class="why good"><p>${r.note}</p></div>`;
     if (!window.EXPLAIN || !r.said || r.pct >= 100) return "";
     let l = []; try { if (s.t === "say") l = EXPLAIN.typed(r.said, s.it.a, { en: s.it.en, pat: s.d.pat }); } catch (e) {}
-    return EXPLAIN.html(l, { h: r.ok ? "What to fix" : "Why it's not right", ask: 1 });
+    return EXPLAIN.html(l, { h: r.ok ? "What to fix" : "Why it's not right", ask: 1, target: s.t === "say" ? s.it.a : "", open: !r.ok });
   }
   function wire(s) {
     if (SS.res && window.EXPLAIN) EXPLAIN.wire($("#card"), { target: s.t === "say" ? s.it.a : s.t === "qa" ? s.q.m : s.tn.m, said: SS.res.said, en: s.t === "say" ? s.it.en : s.t === "qa" ? s.q.en : s.tn.task, task: s.t === "say" ? "Make a sentence with the pattern " + JP.plain(s.d.pat) + " from the cue words: " + s.it.cue : s.t === "qa" ? "Answer this question about yourself, any true answer is fine: " + JP.plain(s.q.q) : "Role-play. They said: " + JP.plain(s.tn.npc) + " The learner's task: " + s.tn.task }, null);

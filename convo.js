@@ -514,9 +514,10 @@ The app's answer: ${JP_plain(a.target)}
 His answer (often from voice typing): ${JSON.stringify(a.said)}
 
 Decide whether his answer is also correct for this exercise: natural Japanese with the same meaning, a synonym, or another valid wording. The app only knows one answer, so accept real alternatives. Don't accept a wrong particle, tense or form.
-Return only one JSON object: {"ok": true or false, "why": "plain English, 1 to 3 short sentences. If wrong: exactly what is wrong and the rule that fixes it. If ok: how it differs from the app's answer", "better": "if wrong: the corrected version of HIS sentence, with the reading in square brackets straight after every word with kanji; otherwise empty"}
+Be specific to his sentence: quote the exact words he used. Never say only that the app's answer is different.
+Return only one JSON object: {"ok": true or false, "why": "plain English, 1 or 2 short sentences: the main thing. If ok: how it differs from the app's answer", "says": "if wrong: what his sentence would actually mean to a Japanese listener, or why they couldn't make sense of it. Otherwise empty", "points": ["if wrong: one entry per mistake, most important first, at most 4. Each names what he wrote, what it should be, and the grammar rule behind it, in 1 or 2 short sentences"], "better": "if wrong: the smallest correction of HIS sentence that makes it natural, with the reading in square brackets straight after every word with kanji; otherwise empty", "tip": "if wrong: one short way to get this right next time, such as an order to build the sentence in; otherwise empty"}
 Ignore punctuation, kana instead of kanji, and same-sounding kanji. No romaji.`);
-    return v && typeof v === "object" ? { ok: !!v.ok, why: String(v.why || ""), better: String(v.better || "") } : null;
+    return v && typeof v === "object" ? { ok: !!v.ok, why: String(v.why || ""), better: String(v.better || ""), says: String(v.says || ""), tip: String(v.tip || ""), points: Array.isArray(v.points) ? v.points.map(String).filter(Boolean).slice(0, 4) : [] } : null;
   }
   window.CONVO = { askWhy, checkOne, open, stop, summary, start, _set: o => { sample = o; sampleTried = true; } };
 })();
