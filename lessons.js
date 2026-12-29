@@ -421,7 +421,7 @@
     else if (q.t === "dlg") wireDlg(q);
     else wireMeaning(q);
     if (q.t === "listen" && q.pick === undefined && A.S.set.autoplay) setTimeout(() => A.speak(q.e[0]), 250);
-    if (q.t === "dlg" && q.pick === undefined && A.S.set.autoplay) setTimeout(() => playDlg(q.d), 300);
+    // Conversations never start by themselves: there has to be time to read the question first.
   }
 
   const ownPage = () => A.route === "lessons";
@@ -942,7 +942,7 @@
       <button class="lx-play" id="lx-dl-play">▶ Play it all</button><button class="lx-play" id="lx-dl-slow">Slow</button>${script}</div>${nextBtn()}`;
     return `<span class="lx-kind">${q.retry ? "Try again · " : ""}Listening · ${esc(d.lv)}</span>
       <p class="lx-q" style="font-size:20px;line-height:1.8;margin-bottom:0" lang="ja">${ruby(d.qj)}</p><p class="lx-en">${esc(d.q)}</p>
-      ${answered ? "" : `<button class="lx-play lx-big" id="lx-dl-play">▶ Play the conversation</button><button class="lx-play" id="lx-dl-slow">Slow</button><p class="lx-note">Listen for the answer, then choose. You can play it as often as you like.</p>
+      ${answered ? "" : `<button class="lx-play lx-big" id="lx-dl-play">▶ Play the conversation</button><button class="lx-play" id="lx-dl-slow">Slow</button><p class="lx-note">Read the question and the answers first, then press play when you're ready. You can play it as often as you like.</p>
       <details class="lx-peek" id="lx-peek" ${q.peek ? "open" : ""}><summary>Stuck? Show the transcript</summary>${script}</details>`}
       <div class="lx-opts" style="margin-top:8px">${q.opts.map((o, i) => `<button class="lx-opt ${d.jp ? "" : "en"} ${answered ? (o.ok ? "is" : i === q.pick ? "no" : "") : ""}" data-o="${i}" ${answered ? "disabled" : ""} ${d.jp ? 'lang="ja"' : ""}><span class="k">${i + 1}</span><span>${d.jp ? ruby(o.h) : esc(o.h)}</span></button>`).join("")}</div>${fb}`;
   }
