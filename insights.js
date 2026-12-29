@@ -202,7 +202,7 @@
     </div>`;
   }
   function trend() {
-    const M = MEAS[ui.measure], byWk = ui.range > 100 && today() - Math.min(firstDay(), today() - 13) > 100, H = byHour(), ks = [...X.LOGK, "lc"].filter(k => accSpan(mon(today()) - 77, today(), [k])[1]), mk = A.S.mock || [], qz = A.S.quiz || [], t = today();
+    const M = MEAS[ui.measure], byWk = ui.range > 100 && today() - Math.min(firstDay(), today() - 13) > 100, H = byHour(), ks = [...X.LOGK, "lc"].filter(k => accSpan(mon(today()) - 77, today(), [k])[1]), mk = (A.S.mock || []).filter(m => !m.lv), qz = A.S.quiz || [], t = today();
     const lvl = n => n === 0 ? 0 : n < 10 ? 1 : n < 30 ? 2 : n < 60 ? 3 : 4, st = mon(t) - 7 * 17;
     let cells = ""; for (let d = st; d <= t; d++) { const n = cnt(d); cells += `<i class="c${lvl(n)} hit" tabindex="0" data-tip="${esc(D(d, { weekday: "short" }))}: ${pl(n, "answer")}"></i>`; }
     return `<div class="in-ctl">${segs("range", [[30, "30 days"], [90, "90 days"], [365, "A year"]], "Date range")}${segs("measure", Object.entries(MEAS).map(([k, v]) => [k, v[0]]), "Measure")}</div>
@@ -322,7 +322,7 @@
     $("#side").innerHTML = ""; $("#main").classList.remove("two");
     chart("in-race", 200, drawRace); chart("in-grow", 230, drawGrow); chart("in-daily", 220, drawDaily); chart("in-resp", 210, drawResp); chart("in-recall", 230, drawRecall); chart("in-hours", 210, drawHours); chart("in-per", 200, drawPer);
     if (ui.tab === "trend") [...X.LOGK, "lc"].forEach(k => chart("in-sp-" + k, 38, (W, H) => spark(k, W, H)));
-    if (ui.tab === "trend" && (A.S.mock || []).length) X.drawTrend(A.S.mock.slice(-12));
+    if (ui.tab === "trend" && (A.S.mock || []).some(m => !m.lv)) X.drawTrend(A.S.mock.filter(m => !m.lv).slice(-12));
     wire(F); tipFor(null);
     if (stay) { scrollTo(0, focusSel ? y : Math.min(y, 0)); if (focusSel) { const b = $("#card").querySelector(focusSel); if (b) b.focus({ preventScroll: true }); } }
   }

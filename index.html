@@ -595,7 +595,7 @@ function merge(j){
   if (!set.v2) { set.v2 = 1; if (set.lesson === 33) set.lesson = 35; } if (!set.v3) { set.v3 = 1; set.slow = false; }
   const srs = {}; ALLK.forEach(k => srs[k] = cleanCards(isObj(j.srs) ? j.srs[k] : null));
   const day = isObj(j.day) ? Object.fromEntries(Object.entries(j.day).map(([k, v]) => [k, num(v, 0)])) : {n:0};
-  const mock = (Array.isArray(j.mock) ? j.mock : []).filter(isObj).map(m => ({t: num(m.t, 0), lk: num(m.lk, 0), li: num(m.li, 0), ...(m.ex ? {ex: 1} : {})}));
+  const mock = (Array.isArray(j.mock) ? j.mock : []).filter(isObj).map(m => ({t: num(m.t, 0), lk: num(m.lk, 0), li: num(m.li, 0), ...(m.ex ? {ex: 1} : {}), ...(m.lv === 4 ? {lv: 4} : {})}));
   const quiz = (Array.isArray(j.quiz) ? j.quiz : []).filter(isObj).map(q => ({t: num(q.t, 0), g: String(q.g || "").slice(0, 20), r: num(q.r, 0), n: Math.max(1, num(q.n, 1))}));
   const goal = isObj(j.goal) ? {lv: j.goal.lv === "N4" ? "N4" : "N5", daily: Math.max(5, num(j.goal.daily, 30)), date: /^\d{4}-\d{2}-\d{2}$/.test(j.goal.date || "") ? j.goal.date : ""} : null;
   const out = {srs, set, day, mock, log: cleanLog(j.log), quiz, lessons: cleanLessons(j.lessons), xp: Math.max(0, num(j.xp, 0)), goal, ref: isObj(j.ref) ? {d: num(j.ref.d, 0), b: num(j.ref.b, 0), n: num(j.ref.n, 0)} : null, n4: cleanN4(j.n4), kj: isObj(j.kj) ? cleanCards(j.kj) : {}, sp: cleanSp(j.sp), cv: cleanCv(j.cv), qr: cleanQr(j.qr), dc: cleanDc(j.dc), dev: typeof j.dev === "string" && j.dev ? j.dev.slice(0, 24) : newDev(), dd: num(j.dd, JP.dayNum()), peers: cleanPeers(j.peers), syn: num(j.syn, 0), plan: cleanPlan(j.plan), bk: num(j.bk, 0), ts: num(j.ts, 0), ...cleanMine(j)};
@@ -1384,7 +1384,7 @@ function variants(r){
     s => { const i = [...s].findIndex(c => SMALL[c]); return i < 0 ? s : s.slice(0,i) + SMALL[s[i]] + s.slice(i+1); },
     s => /[えけせてねへめれげぜでべぺ]い/.test(s) ? s.replace(/([えけせてねへめれげぜでべぺ])い/, "$1") : s
   ];
-  for (let n = 0; n < 40 && out.size < 3; n++) { let v = r; const k = 1 + (n > 15 ? 1 : 0); for (let j=0;j<k;j++) v = tries[Math.floor(Math.random()*tries.length)](v); if (v && v !== r) out.add(v); }
+  for (let n = 0; n < 40 && out.size < 3; n++) { let v = r; const k = 1 + (n > 15 ? 1 : 0); for (let j=0;j<k;j++) v = tries[Math.floor(Math.random()*tries.length)](v); if (v && v !== r && !/^っ|(^|[^きしちにひみりぎじぢびぴ])[ょゅゃ]/.test(v)) out.add(v); }
   return [...out];
 }
 const PARTS = ["から","まで","は","が","を","に","で","へ","と","も","の","や"];
@@ -1452,10 +1452,10 @@ function known(kind, keys){ const t = JP.dayNum(); return keys.filter(k => { con
 function readinessHTML(){
   const gk = G.filter(p => p.l <= 25).map(p => "g:"+p.id), kk = newPool("k"), wk = newPool("w");
   const rows = [["N5 grammar (lessons 1–25)", known("g", gk), gk.length], ["N5 kanji words", known("k", kk), kk.length], ["N5 words", known("w", wk), wk.length]];
-  const last = S.mock.slice(-5).reverse();
+  const last = S.mock.filter(m => !m.lv).slice(-5).reverse(), last4 = S.mock.filter(m => m.lv === 4).slice(-5).reverse();
   return `<div class="pane"><h2>N5 readiness</h2><p class="note">An item counts as known once you've got it right with a gap of a week or more.</p>
   ${rows.map(([l,a,b]) => `<div class="bar"><div class="bl"><span>${esc(l)}</span><b>${a} / ${b}</b></div><div class="bt"><i style="width:${b ? Math.round(100*a/b) : 0}%"></i></div></div>`).join("")}
-  <h3>Practice tests</h3>${last.length ? `<table class="conj"><tr><td>Date</td><td>Knowledge + reading / 120 · listening / 60</td></tr>${last.map(m => `<tr><td>${esc(new Date(m.t).toLocaleDateString())}</td><td>${m.lk} · ${m.li} ${m.lk >= 38 && m.li >= 19 && m.lk + m.li >= 80 ? "<b style='color:var(--ok)'>pass level</b>" : "<b style='color:var(--shu)'>not yet</b>"}</td></tr>`).join("")}</table>` : `<p>No practice tests yet.</p>`}
+  <h3>Practice tests</h3>${last.length ? `<table class="conj"><tr><td>Date</td><td>Knowledge + reading / 120 · listening / 60</td></tr>${last.map(m => `<tr><td>${esc(new Date(m.t).toLocaleDateString())}</td><td>${m.lk} · ${m.li} ${m.lk >= 38 && m.li >= 19 && m.lk + m.li >= 80 ? "<b style='color:var(--ok)'>pass level</b>" : "<b style='color:var(--shu)'>not yet</b>"}</td></tr>`).join("")}</table>` : `<p>No practice tests yet.</p>`}${last4.length ? `<h3>N4 mock exams</h3><table class="conj"><tr><td>Date</td><td>Knowledge + reading / 120 · listening / 60</td></tr>${last4.map(m => `<tr><td>${esc(new Date(m.t).toLocaleDateString())}</td><td>${m.lk} · ${m.li} ${m.lk >= 38 && m.li >= 19 && m.lk + m.li >= 90 ? "<b style='color:var(--ok)'>pass level</b>" : "<b style='color:var(--shu)'>not yet</b>"}</td></tr>`).join("")}</table>` : ""}
   <h3>The real test</h3><p>Three papers: vocabulary (20 min), grammar and reading (40 min), listening (30 min). You need 80 of 180 overall, at least 38 of 120 in vocabulary, grammar and reading, and at least 19 of 60 in listening.</p></div>`;
 }
 function renderTestIntro(){
@@ -1466,11 +1466,12 @@ function renderTestIntro(){
   <div class="hub">${cards.map(([g, t, d], i) => `<button class="hubc" data-quiz="${g}"><span class="gl">${"語文読聴"[i]}</span><span><b>${t}</b><span>${d}</span></span></button>`).join("")}</div>
   <h2 class="sech">2 · Practice test</h2><div class="hub"><button class="hubc" id="go"><span class="gl">45</span><span><b>Practice test</b><span>45 questions from every section, untimed, marked at the end out of 180 with the pass lines.</span></span></button></div>
   <h2 class="sech">3 · Full mock exam</h2><div class="hub"><button class="hubc pri" id="ex-open"><span class="gl">90</span><span><b>Mock exam</b><span>66 questions in three timed papers, 90 minutes, real-test listening. The closest thing to the day.</span></span></button></div>
+  <h2 class="sech">4 · Later: N4 mock exam</h2><div class="hub"><button class="hubc" id="ex-open4"><span class="gl">115</span><span><b>N4 mock exam</b><span>85 questions in three timed papers, 115 minutes. For when you're further into the second book, or to see how far you've got.</span></span></button></div>
   <p class="note" style="margin-top:14px">These are practice questions made from the app's material, not official JLPT questions, and real scores are scaled, so treat results as a guide.</p>`;
   $("#side").innerHTML = readinessHTML();
   $("#card").querySelectorAll("[data-quiz]").forEach(b => b.onclick = () => startQuiz(b.dataset.quiz));
   $("#go").onclick = () => { MOCK = buildMock(); renderMock(false); };
-  $("#ex-open").onclick = () => renderExamIntro();
+  $("#ex-open").onclick = () => renderExamIntro(5); $("#ex-open4").onclick = () => renderExamIntro(4);
 }
 function renderMock(marked){
   const secs = [["lk","Vocabulary, grammar and reading"],["li","Listening"]];
@@ -1571,7 +1572,7 @@ function drawTrend(mk){
   const ro = new ResizeObserver(draw); ro.observe(s); draw();
 }
 // ---------- full N5 mock exam (timed, real-test format) ----------
-let EXD = null, EX = null, exTimer = null;
+let EXD = null, EXD4 = null, N4D = null, EX = null, exTimer = null;
 const uline = s => ruby(s).replace(/〈/g, "<u>").replace(/〉/g, "</u>");
 function loadExam(){ return EXD ? Promise.resolve(EXD) : fetch("exam5.json").then(r => r.json()).then(d => (EXD = d)); }
 function exMcq(type, prompt, correct, wrong, extra){ const opts = shuffle([correct, ...wrong]); return Object.assign({sec:"lk", type, prompt, opts, ans: opts.indexOf(correct), ruby: true}, extra || {}); }
@@ -1595,6 +1596,36 @@ function buildExam(){
   pick(N5.resp, 6).forEach(it => { const [q, o] = it; const opts = shuffle(o.slice()); p3.push({sec:"li", type:"即時応答 · best reply", quick:q, opts, ans: opts.indexOf(o[0]), ruby:true, hide:true, why: whyFor("resp", N5.resp, it)}); });
   return [{name:"Vocabulary", jp:"言語知識（文字・語彙）", mins:20, qs:p1}, {name:"Grammar and reading", jp:"言語知識（文法）・読解", mins:40, qs:p2}, {name:"Listening", jp:"聴解", mins:30, qs:p3}];
 }
+// ---------- full N4 mock exam ----------
+const LV = {5: {total: 80, n: 66, mins: 90}, 4: {total: 90, n: 85, mins: 115}};
+function loadExam4(){ return EXD4 && N4D ? Promise.resolve() : Promise.all(["exam4.json", "n4.json"].map(f => fetch(f).then(r => { if (!r.ok) throw 0; return r.json(); }))).then(([e, n]) => { EXD4 = e; N4D = n; }); }
+function buildExam4(){
+  const D = EXD4, p1 = [], p2 = [], p3 = [], text = t => `<div class="passage">${ruby(t.replace(/<\/?b>/g, "")).replace(/\n/g, "<br>")}</div>`;
+  const look = c => (window.KANJI && KANJI.look ? KANJI.look(c) : []), hira = w => JP.toHira(JP.kana(w)).replace(/\s/g, "");
+  let n = 0;
+  shuffle(N4D.kanji.flatMap(k => k[3]).filter(w => /\[/.test(w[0]))).some(([w]) => { const r = hira(w), v = variants(r); if (v.length >= 3) { p1.push(mcq("lk", "漢字読み · kanji reading", `<span class="qbig"><u>${esc(JP.plain(w))}</u></span>`, r, v, {xd: {t: "read", w}})); n++; } return n >= 7; });
+  const allK = [...new Set(N4D.kanji.map(k => k[0]).concat(N5.kanji.map(k => k[0])))];
+  pick(N4D.words.filter(w => /\[/.test(w[0])), 5).forEach(w => {
+    const pl = JP.plain(w[0]).replace(/\s/g, ""), ks = [...pl].map((c, i) => [c, i]).filter(([c]) => /[一-鿿]/.test(c)), wr = new Set();
+    for (let i = 0; i < 60 && wr.size < 3; i++) { const [c, at] = ks[Math.floor(Math.random() * ks.length)], lk = look(c), pool = i < 30 && lk.length ? lk : allK, alt = pl.slice(0, at) + pool[Math.floor(Math.random() * pool.length)] + pl.slice(at + 1); if (alt !== pl) wr.add(alt); }
+    p1.push(mcq("lk", "表記 · which kanji?", `<span class="qbig"><u>${esc(hira(w[0]))}</u></span>`, pl, [...wr], {xd: {t: "kanji", w: w[0], en: w[1]}}));
+  });
+  pick(D.ctx, 8).forEach(c => p1.push(exMcq("文脈規定 · word in context", `<span class="qjp">${ruby(c.s)}</span>`, c.o[0], c.o.slice(1), {why: c.why})));
+  pick(D.para, 4).forEach(c => p1.push(exMcq("言い換え · same meaning", `<span class="qjp">${uline(c.s)}</span><br><span class="note">Which sentence means about the same?</span>`, c.o[0], c.o.slice(1), {why: c.why})));
+  pick(D.use, 4).forEach(c => p1.push(exMcq("用法 · how the word is used", `<span class="qbig">${ruby(c.w)}</span><br><span class="note">Which sentence uses this word correctly?</span>`, c.o[0], c.o.slice(1), {why: `${JP.plain(c.w)}: ${c.en}. ${c.why}`})));
+  pick(D.gram, 13).forEach(c => p2.push(exMcq("文法 · grammar", `<span class="qjp">${ruby(c.s)}</span>`, c.o[0], c.o.slice(1), {why: c.why})));
+  pick(D.star, 4).forEach(([a, four, z, en]) => { const o = shuffle(four.slice()), b = x => `<b class="slot">${x}</b>`; p2.push({sec: "lk", type: "文の組み立て · which goes in ★?", prompt: `<span class="qjp">${[ruby(a), b("＿＿"), b("＿＿"), b("★"), b("＿＿"), ruby(z)].join(" ")}</span>`, opts: o, ans: o.indexOf(four[2]), ruby: true, xd: {t: "star", s: [a, ...four, z].join(" "), en}}); });
+  const tg = pick(D.tg, 1)[0];
+  tg.b.forEach((b, i) => p2.push(exMcq("文章の文法 · grammar in a passage", (i === 0 ? text(tg.t) : "") + `<p class="qjp">${ruby("（" + "１２３４"[i] + "）に 何[なに]を 入[い]れますか。")}</p>`, b.o[0], b.o.slice(1), {why: b.why})));
+  pick(D.short, 3).forEach(m => p2.push(exMcq("読解 · reading (short)", text(m.t) + `<p class="qjp">${ruby(m.q)}</p>`, m.o[0], m.o.slice(1), {why: m.why})));
+  [["読解 · reading (mid-length)", D.mid], ["情報検索 · finding information", D.info]].forEach(([type, list]) => pick(list, 1).forEach(m => m.q.forEach((q, i) => p2.push(exMcq(type, (i === 0 ? text(m.t) : `<p class="note">Same text as the question before.</p>`) + `<p class="qjp">${ruby(q.q)}</p>`, q.o[0], q.o.slice(1), {why: q.why})))));
+  const add = (type, o, x) => { const opts = shuffle(o.slice()); p3.push(Object.assign({sec: "li", type, opts, ans: opts.indexOf(o[0]), ruby: true, n4: 1}, x)); };
+  pick(D.dlg.filter(d => d.k === "task"), 8).forEach(d => add("課題理解 · task", d.o, {dlg: d, why: d.why}));
+  pick(D.dlg.filter(d => d.k === "point"), 7).forEach(d => add("ポイント理解 · key point", d.o, {dlg: d, why: d.why}));
+  pick(D.verbal, 5).forEach(v => add("発話表現 · what do you say?", v.o, {verbal: v, hide: true, why: v.why}));
+  pick(D.quick, 8).forEach(q => add("即時応答 · best reply", q[1], {quick: q[0], qen: q[2], sx: D.quick.indexOf(q) % 2 ? "女" : "男", hide: true, why: q[3]}));
+  return [{name:"Vocabulary", jp:"言語知識（文字・語彙）", mins:25, qs:p1}, {name:"Grammar and reading", jp:"言語知識（文法）・読解", mins:55, qs:p2}, {name:"Listening", jp:"聴解", mins:35, qs:p3}];
+}
 // Real-test audio: narrator sets the scene and reads the question, the conversation plays at normal speed, the question is read again.
 let chainId = 0;
 function sayChain(parts, done, fail){
@@ -1607,19 +1638,22 @@ function playExamItem(q, done, fail){
     const d = q.dlg, who = new Set(d.lines.map(l => l[0]));
     const scene = who.has("先生") ? "先生[せんせい]が 話[はな]して います。" : who.has("男") && who.has("女") ? "男[おとこ]の 人[ひと]と 女[おんな]の 人[ひと]が 話[はな]して います。" : "話[はな]して います。";
     sayChain([[scene + d.qj, null, 1200], ...d.lines.map(l => [l[1], l[0], 700]), [d.qj, null, 400]], done, fail);
+  } else if (q.n4) { // the number and the reply are separate recordings, because the replies are shuffled
+    const say = who => q.opts.flatMap((o, i) => [[`${i + 1}[${["いち", "に", "さん"][i]}]。`, null, 250], [o, who, 900]]);
+    sayChain(q.verbal ? [[q.verbal.sj, null, 1000], ...say(null)] : [[q.quick, q.sx, 1000], ...say(q.sx === "男" ? "女" : "男")], done, fail);
   } else if (q.verbal) sayChain([[q.verbal.sj, null, 1000], ...q.opts.map((o, i) => [`${i + 1}。 ${o}`, null, 900])], done, fail);
   else if (q.quick) { const a = Math.random() < .5 ? "男" : "女", b = a === "男" ? "女" : "男"; sayChain([[q.quick, a, 1000], ...q.opts.map((o, i) => [`${i + 1}。 ${o}`, b, 900])], done, fail); }
 }
-function renderExamIntro(){
-  cur = null;
-  $("#card").innerHTML = `<div class="meta"><span class="chip k">JLPT N5 mock exam</span></div><p class="ask">The full exam: 66 questions, 90 minutes</p>
-  <p>Three timed papers, like the real test: <b>vocabulary</b> (21 questions, 20 min), <b>grammar and reading</b> (21 questions, 40 min) and <b>listening</b> (24 questions, 30 min). It's marked at the end with your score out of 180, the pass lines, and a full review with explanations and the listening scripts.</p>
+function renderExamIntro(lv){
+  cur = null; lv = lv === 4 ? 4 : 5; const L4 = lv === 4;
+  $("#card").innerHTML = `<div class="meta"><span class="chip k">JLPT N${lv} mock exam</span></div><p class="ask">The full exam: ${LV[lv].n} questions, ${LV[lv].mins} minutes</p>
+  <p>Three timed papers, like the real test: <b>vocabulary</b> (${L4 ? "28 questions, 25 min" : "21 questions, 20 min"}), <b>grammar and reading</b> (${L4 ? "29 questions, 55 min" : "21 questions, 40 min"}) and <b>listening</b> (${L4 ? "28 questions, 35 min" : "24 questions, 30 min"}).${L4 ? " It covers lessons 26 to 50, so expect a lot you haven't met yet. You need 90 of 180 to pass." : ""} It's marked at the end with your score out of 180, the pass lines, and a full review with explanations and the listening scripts.</p>
   <p>The listening works like the real one: normal speed, a man's and a woman's voice, the question read before and after each conversation, and for the last two parts the answer choices are spoken, not printed.</p>
   <label class="exopt"><input type="checkbox" id="ex-once" checked> Play each recording only once, like the real test</label>
   <p class="note">Use headphones for the listening paper. Switching to another tab ends the exam. These are practice questions, not official JLPT ones, and real scores are scaled, so treat the result as a guide.</p>
   <div class="row"><button class="btn" id="ex-start">Start the mock exam</button><button class="btn ghostb" id="ex-back">Back</button></div>`;
   $("#ex-back").onclick = () => renderTestIntro();
-  $("#ex-start").onclick = () => { const once = $("#ex-once").checked; loadExam().then(() => { EX = {papers: buildExam(), pi: 0, once}; startPaper(); }).catch(() => toast("Couldn't load the exam. Open the app once while online.")); };
+  $("#ex-start").onclick = () => { const once = $("#ex-once").checked; (L4 ? loadExam4() : loadExam()).then(() => { EX = {papers: L4 ? buildExam4() : buildExam(), pi: 0, once, lv}; startPaper(); }).catch(() => toast("Couldn't load the exam. Open the app once while online.")); };
 }
 function stopExTimer(){ if (exTimer) { clearInterval(exTimer); exTimer = null; } }
 // The clock runs from a deadline, so it stays right even when the phone throttles timers with the screen off.
@@ -1661,15 +1695,15 @@ function endPaper(){
 function markExam(){
   focus(false);
   const all = EX.papers.flatMap(p => p.qs), sc = s => { const q = all.filter(x => x.sec === s); return q.filter(x => x.pick === x.ans).length / (q.length || 1); };
-  const lk = Math.round(120 * sc("lk")), li = Math.round(60 * sc("li")), pass = lk >= 38 && li >= 19 && lk + li >= 80;
+  const lk = Math.round(120 * sc("lk")), li = Math.round(60 * sc("li")), pass = lk >= 38 && li >= 19 && lk + li >= LV[EX.lv].total;
   if (window.MINE) all.forEach(x => { if (x.pick !== undefined && x.pick !== x.ans) MINE.option(x, x.opts[x.pick]); });
   logActivity("q", all.filter(x => x.pick === x.ans).length, all.length);
-  S.mock.push({t: Date.now(), lk, li, ex: 1}); S.mock = S.mock.slice(-30); save(["meta"]);
+  S.mock.push(Object.assign({t: Date.now(), lk, li, ex: 1}, EX.lv === 4 ? {lv: 4} : {})); S.mock = S.mock.slice(-30); save(["meta"]);
   const types = {}; all.forEach(q => { const t = types[q.type] = types[q.type] || [0, 0]; t[1]++; if (q.pick === q.ans) t[0]++; });
   let n = 0;
   const review = EX.papers.map(P => `<h2 class="sech">${P.name}</h2>` + P.qs.map(q => {
     const ok = q.pick === q.ans; n++;
-    const script = q.dlg ? `<div class="passage"><p class="qjp" style="margin:0 0 6px">${ruby(q.dlg.qj)}</p>${q.dlg.lines.map(l => `<p style="margin:2px 0"><b class="note">${l[0] === "男" ? "Man" : l[0] === "女" ? "Woman" : l[0] === "先生" ? "Teacher" : esc(l[0])}</b> ${window.EXPLAIN ? EXPLAIN.tap(l[1]) : ruby(l[1])}</p>`).join("")}</div>` : q.verbal ? `<p class="qjp">${ruby(q.verbal.sj)}</p>` : q.quick ? `<p class="qjp">${ruby(q.quick)}</p>` : "";
+    const script = q.dlg ? `<div class="passage"><p class="qjp" style="margin:0 0 6px">${ruby(q.dlg.qj)}</p>${q.dlg.lines.map(l => `<p style="margin:2px 0"><b class="note">${l[0] === "男" ? "Man" : l[0] === "女" ? "Woman" : l[0] === "先生" ? "Teacher" : esc(l[0])}</b> ${window.EXPLAIN ? EXPLAIN.tap(l[1]) : ruby(l[1])}${l[2] ? `<br><span class="note">${esc(l[2])}</span>` : ""}</p>`).join("")}</div>` : q.verbal ? `<p class="qjp">${ruby(q.verbal.sj)}</p>` : q.quick ? `<p class="qjp">${ruby(q.quick)}</p>${q.qen ? `<p class="note">${esc(q.qen)}</p>` : ""}` : "";
     return `<fieldset class="q ${ok ? "right" : "wrong"}"><legend><span class="qn">${n}</span> ${esc(q.type)}</legend><div class="qp tapok">${q.dlg || q.verbal || q.quick ? script : q.prompt}</div>
       <div class="opts">${q.opts.map((o, oi) => `<div class="opt ${oi === q.ans ? "is" : ""} ${oi === q.pick && oi !== q.ans ? "no" : ""}">${q.hide ? `<b>${oi + 1}</b> ` : ""}<span>${ruby(o)}</span></div>`).join("")}</div>
       <div class="why" ${ok ? 'style="display:none"' : ""}>${whyHTML(q, q.opts[q.pick]) || "<p>Compare your answer with the highlighted one.</p>"}</div>${ok && q.why ? `<p class="note" style="margin:8px 0 0">${esc(q.why)}</p>` : ""}${q.dlg || q.verbal || q.quick ? `<p><button class="play" data-rv="${n - 1}">▶ Play again</button></p>` : ""}</fieldset>`;
@@ -1677,12 +1711,12 @@ function markExam(){
   $("#card").innerHTML = `<div class="score"><div class="stamp ${pass ? "" : "miss"}" style="float:right">${pass ? "合格" : "もう少し"}<small>${pass ? "pass level" : "not yet"}</small></div><p class="ask">${lk + li} / 180</p>
     <div class="bar"><div class="bl"><span>Vocabulary, grammar and reading</span><b>${lk} / 120</b></div><div class="bt"><i style="width:${lk / 1.2}%"></i><em style="left:${38 / 1.2}%"></em></div></div>
     <div class="bar"><div class="bl"><span>Listening</span><b>${li} / 60</b></div><div class="bt"><i style="width:${li / .6}%"></i><em style="left:${19 / .6}%"></em></div></div>
-    <p class="note">The line on each bar is the minimum for that section. Overall pass mark: 80.</p>
+    <p class="note">The line on each bar is the minimum for that section. Overall pass mark: ${LV[EX.lv].total}.</p>
     <table class="conj">${Object.entries(types).map(([t, [r, m]]) => `<tr><td>${esc(t)}</td><td>${r} / ${m}</td></tr>`).join("")}</table>
-    <div class="row"><button class="btn" id="ex-again">New mock exam</button><button class="btn ghostb" id="ex-back2">Back to N5 test</button></div></div>` + review;
+    <div class="row"><button class="btn" id="ex-again">New mock exam</button><button class="btn ghostb" id="ex-back2">Back to test practice</button></div></div>` + review;
   const allq = all;
   $("#card").querySelectorAll("[data-rv]").forEach(b => b.onclick = () => playExamItem(allq[+b.dataset.rv]));
-  $("#ex-again").onclick = () => renderExamIntro(); $("#ex-back2").onclick = () => renderTestIntro();
+  const lv = EX.lv; $("#ex-again").onclick = () => renderExamIntro(lv); $("#ex-back2").onclick = () => renderTestIntro();
   $("#side").innerHTML = readinessHTML(); window.scrollTo({top: 0});
 }
 
@@ -1830,7 +1864,7 @@ function renderQuiz(){
 
 // ---------- standalone extras, backup ----------
 const STANDALONE = !!window.APP_STANDALONE;
-const APP_VERSION = "29 Dec, mistakes and my words";
+const APP_VERSION = "29 Dec, N4 mock exam";
 const RECORD = STANDALONE && !!(navigator.mediaDevices && window.MediaRecorder);
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;

@@ -172,12 +172,14 @@
   const getJSON = (f, dflt) => fetch(f).then(r => r.ok ? r.json() : dflt).catch(() => dflt);
   function loadData() {
     if (LD) return Promise.resolve(LD);
-    return Promise.all([getJSON("lessons.json", { items: [] }), getJSON("n4.json", null), getJSON("listening.json", null), getJSON("exam5.json", null)])
-      .then(([l, n4, li, ex]) => {
+    return Promise.all([getJSON("lessons.json", { items: [] }), getJSON("n4.json", null), getJSON("listening.json", null), getJSON("exam5.json", null), getJSON("exam4.json", null)])
+      .then(([l, n4, li, ex, e4]) => {
         if (n4) N4 = n4;
         DLG = (li && li.items) || [];
         // The mock exam's conversations double as listening practice (answers in Japanese, the real test's format).
         if (ex && ex.dlg) DLG = DLG.concat(ex.dlg.map(d => ({ lv: "N5", t: d.k === "task" ? "Task" : "Key point", qj: d.qj, q: d.q, lines: d.lines, o: d.o, a: 0, why: d.why, x: [], jp: 1 })));
+        // Added at the end, because finished conversations are remembered by position.
+        if (e4 && e4.dlg) DLG = DLG.concat(e4.dlg.map(d => ({ lv: "N4", t: d.k === "task" ? "Task" : "Key point", qj: d.qj, q: d.q, lines: d.lines, o: d.o, a: 0, why: d.why, x: [], jp: 1 })));
         return (LD = l);
       });
   }
