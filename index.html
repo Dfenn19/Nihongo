@@ -471,7 +471,7 @@ body.focus{background:var(--bg)}
 .lx-tl b.who{justify-self:start;align-self:start;margin-top:5px;min-width:0;padding:2px 8px;border-radius:5px;font-size:11.5px;font-weight:700;color:#fff;background:#5b636c;letter-spacing:.02em}
 .lx-tl b.who.m{background:#1f5fae}.lx-tl b.who.w{background:#a8296a}
 .lx-tl.on{background:var(--board);border-color:var(--board);color:#fff}
-.lx-tl.on .en{color:#c9ced4}.lx-tl.on rt{color:#c9ced4}.lx-tl.on i{color:#3ddc84}
+.lx-tl.on .en{color:#c9ced4}.lx-tl.on rt{color:#c9ced4}.lx-tl.on .lx-tp{color:#3ddc84}
 .lx-peek{border-style:solid;border-radius:12px;background:var(--bg)}
 .lx-peek summary{color:var(--ink)}
 /* kanji: manuscript pad with station-board framing */
@@ -494,7 +494,7 @@ body.focus{background:var(--bg)}
 /* ticket-gate presses */
 .start,.btn,.big,.play,.lx-play,.lx-go,.lx-act,.hubc,.qcard,.lx-cbtn,.opt,.grades button,.pl .pb,.tile,.chip{transition:transform .09s ease-out,box-shadow .09s ease-out}
 :is(.btn,.big,.play,.lx-play,.lx-go,.lx-act,.hubc,.qcard,.lx-cbtn,.opt,.grades button,.tile):active:not(:disabled){transform:scale(.97)}
-.lx-tl:active{transform:scale(.985)}
+.lx-tp:active{transform:scale(.94)}
 .start:active:not(:disabled){transform:translateY(3px);box-shadow:0 0 0 transparent}
 .st-go{transition:transform .2s ease-out}.start:active:not(:disabled) .st-go{transform:translateX(5px)}
 .sb{transition:transform .1s ease-out}.pl .ck:active .sb{transform:scale(.86)}
@@ -1645,7 +1645,7 @@ function markExam(){
   let n = 0;
   const review = EX.papers.map(P => `<h2 class="sech">${P.name}</h2>` + P.qs.map(q => {
     const ok = q.pick === q.ans; n++;
-    const script = q.dlg ? `<div class="passage"><p class="qjp" style="margin:0 0 6px">${ruby(q.dlg.qj)}</p>${q.dlg.lines.map(l => `<p style="margin:2px 0"><b class="note">${l[0] === "男" ? "Man" : l[0] === "女" ? "Woman" : l[0] === "先生" ? "Teacher" : esc(l[0])}</b> ${ruby(l[1])}</p>`).join("")}</div>` : q.verbal ? `<p class="qjp">${ruby(q.verbal.sj)}</p>` : q.quick ? `<p class="qjp">${ruby(q.quick)}</p>` : "";
+    const script = q.dlg ? `<div class="passage"><p class="qjp" style="margin:0 0 6px">${ruby(q.dlg.qj)}</p>${q.dlg.lines.map(l => `<p style="margin:2px 0"><b class="note">${l[0] === "男" ? "Man" : l[0] === "女" ? "Woman" : l[0] === "先生" ? "Teacher" : esc(l[0])}</b> ${window.EXPLAIN ? EXPLAIN.tap(l[1]) : ruby(l[1])}</p>`).join("")}</div>` : q.verbal ? `<p class="qjp">${ruby(q.verbal.sj)}</p>` : q.quick ? `<p class="qjp">${ruby(q.quick)}</p>` : "";
     return `<fieldset class="q ${ok ? "right" : "wrong"}"><legend><span class="qn">${n}</span> ${esc(q.type)}</legend><div class="qp">${q.dlg || q.verbal || q.quick ? script : q.prompt}</div>
       <div class="opts">${q.opts.map((o, oi) => `<div class="opt ${oi === q.ans ? "is" : ""} ${oi === q.pick && oi !== q.ans ? "no" : ""}">${q.hide ? `<b>${oi + 1}</b> ` : ""}<span>${ruby(o)}</span></div>`).join("")}</div>
       <div class="why" ${ok ? 'style="display:none"' : ""}>${whyHTML(q, q.opts[q.pick]) || "<p>Compare your answer with the highlighted one.</p>"}</div>${ok && q.why ? `<p class="note" style="margin:8px 0 0">${esc(q.why)}</p>` : ""}${q.dlg || q.verbal || q.quick ? `<p><button class="play" data-rv="${n - 1}">▶ Play again</button></p>` : ""}</fieldset>`;
@@ -1806,7 +1806,7 @@ function renderQuiz(){
 
 // ---------- standalone extras, backup ----------
 const STANDALONE = !!window.APP_STANDALONE;
-const APP_VERSION = "29 Dec, fuller explanations";
+const APP_VERSION = "29 Dec, tap a word";
 const RECORD = STANDALONE && !!(navigator.mediaDevices && window.MediaRecorder);
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;

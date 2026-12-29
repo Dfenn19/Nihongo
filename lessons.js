@@ -95,13 +95,13 @@
 .lx-trtools label{display:flex;align-items:center;gap:6px;min-height:36px}
 .lx-trtools input{width:20px;height:20px;accent-color:var(--ai)}
 .lx-tr{display:grid;gap:6px}
-.lx-tl{position:relative;display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:baseline;text-align:left;border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:8px 34px 8px 10px;min-height:48px;color:var(--ink);transition:border-color .2s,background .2s}
+.lx-tl{position:relative;display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:baseline;text-align:left;border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:8px 48px 8px 10px;min-height:48px;color:var(--ink);transition:border-color .2s,background .2s}
 .lx-tl b{font-size:12px;color:var(--mute);min-width:4.2em}
 .lx-tl .jp{font-size:18px;line-height:1.9}
 .lx-tl .en{grid-column:2;display:none;color:var(--mute);font-size:14px;line-height:1.4}
 .lx-tr.showen .lx-tl .en{display:block}
 .lx-tr.nofuri rt{visibility:hidden}
-.lx-tl i{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--ai);font-size:13px}
+.lx-tl{cursor:pointer}.lx-tl .lx-tp{position:absolute;right:0;top:0;bottom:0;width:46px;border:0;background:none;color:var(--ai);font-size:15px;padding:0;cursor:pointer}
 .lx-tl.on{border-color:var(--ai);background:var(--ai-soft)}
 .lx-ex li{border:1px solid var(--line);border-radius:12px;padding:8px 12px}
 .lx-ex .jp{font-size:20px;line-height:1.9}.lx-ex .e{color:var(--mute);font-size:15px}
@@ -918,8 +918,8 @@
   function scriptHTML(d) {
     const set = A.S.set, en = d.lines.some(l => l[2]);
     return `<div class="lx-trtools"><label><input type="checkbox" data-tr="trFuri" ${set.trFuri !== false ? "checked" : ""}> Furigana</label>${en ? `<label><input type="checkbox" data-tr="trEn" ${set.trEn ? "checked" : ""}> English</label>` : ""}<label><input type="checkbox" data-tr="trSlow" ${set.trSlow ? "checked" : ""}> Slow</label></div>
-      <div class="lx-tr ${set.trFuri === false ? "nofuri" : ""} ${set.trEn ? "showen" : ""}">${d.lines.map((l, i) => `<button class="lx-tl" data-l="${i}"><b class="who ${l[0] === "女" ? "w" : l[0] === "男" ? "m" : "o"}">${esc(whoName(l[0]))}</b><span class="jp" lang="ja">${ruby(l[1])}</span>${l[2] ? `<span class="en">${esc(l[2])}</span>` : ""}<i aria-hidden="true">▶</i></button>`).join("")}</div>
-      <p class="lx-note" style="margin-top:6px">Tap a line to hear just that line.</p>`;
+      <div class="lx-tr ${set.trFuri === false ? "nofuri" : ""} ${set.trEn ? "showen" : ""}">${d.lines.map((l, i) => `<div class="lx-tl" data-l="${i}"><b class="who ${l[0] === "女" ? "w" : l[0] === "男" ? "m" : "o"}">${esc(whoName(l[0]))}</b><span class="jp" lang="ja">${window.EXPLAIN ? EXPLAIN.tap(l[1]) : ruby(l[1])}</span>${l[2] ? `<span class="en">${esc(l[2])}</span>` : ""}<button class="lx-tp" aria-label="Play this line">▶</button></div>`).join("")}</div>
+      <p class="lx-note" style="margin-top:6px">Tap a word to see what it means. Tap ▶ to hear just that line.</p>`;
   }
   function wireScript(d) {
     $("#card").querySelectorAll(".lx-tl").forEach(b => b.onclick = () => playDlg(d, !!A.S.set.trSlow, +b.dataset.l));
