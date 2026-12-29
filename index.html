@@ -1505,7 +1505,7 @@ function logReview(kind, ok, ev){
 function knownNow(){ return {g: known("g", Object.keys(S.srs.g)), k: known("k", Object.keys(S.srs.k)), w: known("w", Object.keys(S.srs.w)), v: known("v", Object.keys(S.srs.v))}; }
 // Everything that counts as practice: reviews and lesson answers (by area), N5 quizzes and tests (q), counters quizzes (c).
 const LOGK = [...ALLK, "q", "c", "kj", "sp", "cv", "qr", "dc"];
-const LOGNAME = {...KINDS, q: "N5 quizzes and tests", c: "Counters", kj: "Kanji writing", sp: "Speaking drills", cv: "Conversation", qr: "Quick response", dc: "Dictation"};
+const LOGNAME = {...KINDS, q: "N5 quizzes and tests", c: "Counters", kj: "Kanji", sp: "Speaking drills", cv: "Conversation", qr: "Quick response", dc: "Dictation"};
 const dayTotal = e => { if (!e) return 0; const n = LOGK.reduce((s, k) => s + (e[k] ? e[k][1] : 0), 0); return n || (e.xp ? 1 : 0); };
 function logActivity(area, right, total, sec){
   const d = rollDay(); S.log = S.log || {};
@@ -1806,7 +1806,7 @@ function renderQuiz(){
 
 // ---------- standalone extras, backup ----------
 const STANDALONE = !!window.APP_STANDALONE;
-const APP_VERSION = "29 Dec, tap a word";
+const APP_VERSION = "29 Dec, draw kanji in steps";
 const RECORD = STANDALONE && !!(navigator.mediaDevices && window.MediaRecorder);
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
