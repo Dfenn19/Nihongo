@@ -8,7 +8,7 @@
   if (!A) return;
   const { $, esc, ruby, JP } = A;
   let KD = null, KS = null;   // kanji.json, and the session in progress
-  const NEW_A_DAY = 5;
+  const NEW_A_DAY = 3;
 
   const st = document.createElement("style");
   st.textContent = `
@@ -89,8 +89,8 @@ body.kj-writing #card{padding-left:10px;padding-right:10px}
     return { due, fresh, wdue, room: Math.max(0, NEW_A_DAY - newToday()) };
   }
   function summary() {
-    if (!KD) { load().then(() => {}); const C = cards(), n = known().length, t = today(); return { due: known().filter(c => C[c].d <= t).length, fresh: Math.max(0, NEW_A_DAY - newToday()), learnt: n, total: 102 }; }
-    const l = lists(); return { due: l.due.length, fresh: Math.min(l.room, l.fresh.length), learnt: known().length, total: KD.k.length };
+    if (!KD) { load().then(() => {}); const C = cards(), n = known().length, t = today(); return { due: known().filter(c => C[c].d <= t).length, fresh: Math.max(0, NEW_A_DAY - newToday()), known: known().filter(c => C[c].i >= 7).length, started: n, draw: 0, total: 102 }; }
+    const l = lists(), C = cards(); return { known: known().filter(c => C[c].i >= 7).length, started: known().length, draw: l.wdue.length, due: l.due.length, fresh: Math.min(l.room, l.fresh.length), total: KD.k.length };
   }
 
   // ---------- stroke-order drawing ----------
@@ -426,5 +426,5 @@ body.kj-writing #card{padding-left:10px;padding-right:10px}
     $("#kj-done").onclick = () => A.back();
   }
   function stop() { KS = null; penDown = false; document.body.classList.remove("kj-writing"); }
-  window.KANJI = { open, summary, stop, _load: load, look: c => { const k = KD && byC(c); return k ? k.l : []; } };
+  window.KANJI = { detail: c => load().then(() => { A.go("kanji"); setTimeout(() => detail(c), 60); }), draw: () => load().then(() => startSession(drawing(lists().wdue.slice(0, 6)))), states: () => KD ? KD.k.map(k => { const C = cards(), a = C[k.c], b = wcard(k.c); return { c: k.c, m: k.m, r: !a ? 0 : a.i >= 7 ? 2 : 1, w: !b ? 0 : b.i >= 7 ? 2 : b.r > 0 ? 1 : 0 }; }) : [], open, summary, stop, _load: load, look: c => { const k = KD && byC(c); return k ? k.l : []; } };
 })();

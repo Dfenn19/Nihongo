@@ -5,9 +5,9 @@
   "use strict";
   const A = window.APP; if (!A) return;
   const { $, esc } = A, X = A.data;
-  const ui = { tab: "over", range: 30, measure: "n", grow: "w", miss: "form", lesson: 0 };
+  const ui = { mg: "all", md: 30, mt: "", tab: "over", range: 30, measure: "n", grow: "w", miss: "form", lesson: 0 };
   try { Object.assign(ui, JSON.parse(localStorage.getItem("jp-insights") || "{}")); } catch (e) {}
-  if (!["over", "trend", "mem", "data"].includes(ui.tab)) ui.tab = "over";
+  if (!["over", "trend", "mem", "miss", "data"].includes(ui.tab)) ui.tab = "over";
   if (![30, 90, 365].includes(ui.range)) ui.range = 30;
   const keep = () => { try { localStorage.setItem("jp-insights", JSON.stringify(ui)); } catch (e) {} };
 
@@ -92,6 +92,8 @@
     if (f.length > 2 && f[0].lo > fa[0] / fa[1]) push("down", `${cap(f[0].name)} is your hardest verb form`, `Missed ${Math.round(100 * f[0].p)}% of the time (${f[0].l} of ${f[0].n}), against ${Math.round(100 * fa[0] / fa[1])}% across all forms.`, ["Drill it", () => X.drill(cards().filter(c => c.kind === "v" && c.k.endsWith(":" + f[0].k)).sort((a, b) => b.l / b.s - a.l / a.s).slice(0, 10).map(c => c.k))]);
     const ls = missBy("lesson").filter(x => x.n >= 10), la = ls.reduce((s, x) => [s[0] + x.l, s[1] + x.n], [0, 0]);
     if (ls.length > 2 && ls[0].lo > la[0] / la[1]) push("down", `Lesson ${ls[0].k} grammar needs another pass`, `Missed ${Math.round(100 * ls[0].p)}% of the time (${ls[0].l} of ${ls[0].n}), against ${Math.round(100 * la[0] / la[1])}% across your lessons.`, ["Open lesson " + ls[0].k, () => openLesson(+ls[0].k)]);
+    if (window.MINE && MINE.first() && (Date.now() - MINE.first()) / 864e5 > 40) { const d = MINE.patterns(30).filter(p => p.n + p.was >= 8), a1 = MINE.answers(0, 30), a0 = MINE.answers(30, 60); const c = d.map(p => [p, a0 && a1 ? zTest(p.n, Math.max(a1, p.n), p.was, Math.max(a0, p.was)) : 0]).sort((x, y) => x[1] - y[1]);
+      if (c.length && c[0][1] < -1.96) push("up", `Fewer mistakes: ${c[0][0].name}`, `${c[0][0].n} in the last 30 days, down from ${c[0][0].was} in the 30 before, allowing for how much you practised.`); const w = c[c.length - 1]; if (w && w[1] > 1.96) push("down", `More mistakes: ${w[0].name}`, `${w[0].n} in the last 30 days, up from ${w[0].was} in the 30 before, allowing for how much you practised.`, ["Drill it", () => MINE.start(w[0].tag)]); }
     const g7 = ["w", "k", "g", "v"].map(k => { const g = growth(k); return [k, g.pts.length > 7 ? g.now - g.pts[g.pts.length - 8][1] : 0, g]; }).sort((a, b) => b[1] - a[1])[0];
     if (g7 && g7[1] > 0) push("up", `${pl(g7[1], g7[0] === "w" ? "more N5 word" : g7[0] === "k" ? "more kanji word" : g7[0] === "g" ? "more grammar point" : "more verb form")} known than a week ago`, `That makes ${fmt(g7[2].now)} of ${fmt(g7[2].total)}. An item counts as known once you've got it right with a gap of a week or more.`);
     const w1 = accSpan(t - 13, t, ["lc"]), w0 = accSpan(t - 41, t - 14, ["lc"]);
@@ -207,6 +209,7 @@
     <div class="in-grid">
     ${card(`${M[0]} ${byWk ? "by week" : "by day"}`, ui.measure === "m" ? "Time spent answering. Breaks longer than 90 seconds aren't counted. Recorded since " + since() + "." : ui.measure === "a" ? "Share of answers you got right." : "", box("in-daily", M[0] + " over time") + `<p class="in-key"><span><i class="${ui.measure === "a" ? "k-dot" : "k-bar"}"></i>${M[0]}</span>${byWk ? "" : `<span><i class="k-avg"></i>7-day average</span>${ui.measure === "n" && A.S.goal ? `<span><i class="k-mark"></i>Daily goal (${A.S.goal.daily})</span>` : ""}`}</p>`, "wide")}
     ${card("Being put on the spot", "Median time before you start talking, for each quick-response round.", A.S.qr.hist.length ? box("in-resp", "Response time by round") + `<p class="in-key"><span><i class="k-now"></i>Your time</span><span><i class="k-mark"></i>The clock you chose</span></p>` : `<p class="in-sub">Do a round of Quick response and your times will be charted here.</p>`)}
+    ${effort()}
     ${card("Accuracy by area", "Last 12 weeks. Each line runs from 40% to 100%, and the orange line is 80%. The number is this week's, or your latest.", ks.length ? `<div class="in-sp">${ks.map(k => { let v = [0, 0]; for (let w = mon(t); w >= mon(t) - 77 && !v[1]; w -= 7) v = accSpan(w, w + 6, [k]); return `<div class="in-spr"><span>${esc(k === "lc" ? "Listening conversations" : X.LOGNAME[k])}</span><div class="in-ch" id="in-sp-${k}" data-label="${esc(k === "lc" ? "Listening conversations" : X.LOGNAME[k])}, weekly accuracy"></div><b>${pct(...v)}%</b><small>of ${fmt(v[1])}</small></div>`; }).join("")}</div>` : `<p class="in-sub">Answer a few cards and your areas will appear here.</p>`)}
     ${card("When you study", "Darker means more answers. Tap a square for its accuracy.", H.n >= 30 ? box("in-hours", "Answers by weekday and time of day") : later(H.n, 30, `Times have been recorded since ${since()}. This fills in after 30 answers:`))}
     ${card("Practice calendar", "The last 18 weeks. Tap a day for its count.", `<div class="cal">${cells}</div><p class="legend note">Fewer <i class="c0"></i><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i> more answers</p>`)}
@@ -215,7 +218,7 @@
   }
   const STAGE = [["new", "Not started"], ["learn", "Learning"], ["solid", "Known"], ["strong", "Strong"]];
   function mem() {
-    const t = today(), G = GROW(), cs = cards(), rb = recall(), rN = rb.reduce((s, b) => s + b.n, 0), ws = X.weakSpots(10), mb = missBy(ui.miss).slice(0, 12), mxp = Math.max(.01, ...mb.map(b => b.p));
+    const t = today(), G = GROW(), cs = cards(), rb = recall(), rN = rb.reduce((s, b) => s + b.n, 0);
     const rows = ["g", "w", "k", "v"].map(k => { const c = cs.filter(x => x.kind === k), strong = c.filter(x => x.i >= 21).length, solid = c.filter(x => x.i >= 7 && x.i < 21).length, learn = c.length - strong - solid, tot = Math.max(G[k][1], c.length); return { n: G[k][0], tot, v: { new: tot - c.length, learn, solid, strong } }; });
     const due = Array(7).fill(0); X.ALLK.forEach(kind => Object.entries(A.S.srs[kind]).forEach(([k, c]) => { if (!X.inScope(k)) return; const i = Math.max(0, c.d - t); if (i < 7) due[i]++; })); const dm = Math.max(1, ...due);
     const les = Array.from({ length: 50 }, (_, i) => { const l = i + 1, ps = A.G.filter(p => p.l === l), kn = ps.filter(p => (A.S.srs.g["g:" + p.id] || {}).i >= 7).length, d = (A.S.lessons || {})[l] || {}; return { l, tot: ps.length, kn, st: d.s || 0, seen: ps.some(p => A.S.srs.g["g:" + p.id]) || !!d.s }; });
@@ -224,19 +227,57 @@
     ${card("How strong your memory is", "Known means right after a gap of a week or more. Strong means three weeks or more.", `<div class="in-st">${rows.map(r => `<div class="in-str"><div class="in-sth"><span>${r.n}</span><b>${pct(r.v.solid + r.v.strong, r.tot)}% known</b></div><div class="in-stk">${STAGE.slice().reverse().map(([k, l]) => r.v[k] ? `<i class="st-${k} hit" tabindex="0" style="flex:${r.v[k]}" data-tip="${r.n}, ${l.toLowerCase()}: ${fmt(r.v[k])} of ${fmt(r.tot)}"></i>` : "").join("")}</div></div>`).join("")}</div><p class="in-key">${STAGE.slice().reverse().map(([k, l]) => `<span><i class="k-sq st-${k}"></i>${l}</span>`).join("")}</p>`)}
     ${card("How well you remember after a gap", "Share right, by days since you last saw the card. The thin line on each bar is the likely range, and the orange line is 85%, a healthy level.", rN >= 20 ? box("in-recall", "Recall by days since last review") : later(rN, 20, `Your own forgetting curve. It needs 20 reviews with a gap of a day or more, recorded since ${since()}:`))}
     ${card("Lesson map", "Darker means more of the lesson's grammar is known. A dot means three homework stars. Tap a lesson.", `<div class="in-map">${les.map(x => { const p = x.tot ? x.kn / x.tot : 0, s = !x.seen ? 0 : p === 0 ? 1 : p < .5 ? 2 : p < 1 ? 3 : 4; return `<button class="s${s} ${x.l === sel.l ? "sel" : ""} ${x.st === 3 ? "star" : ""}" data-les="${x.l}" aria-label="Lesson ${x.l}: ${x.kn} of ${x.tot} grammar points known, ${x.st} stars">${x.l}</button>`; }).join("")}</div><p class="in-key"><span><i class="k-sq hs0"></i>Not started</span><span><i class="k-sq hs1"></i>None known</span><span><i class="k-sq hs2"></i>Under half</span><span><i class="k-sq hs3"></i>Half or more</span><span><i class="k-sq hs4"></i>All</span></p><div class="in-les"><div><b>Lesson ${sel.l}</b><p>${sel.kn} of ${sel.tot} grammar points known · ${sel.st} of 3 stars${sm ? ` · missed ${Math.round(100 * sm.p)}% of the time (${sm.l} of ${sm.n})` : ""}</p></div><button class="btn" id="in-les">Open</button></div>`)}
-    ${card("What you miss most often", "Share of attempts missed. Rows with very few attempts are left out.", segs("miss", [["form", "Verb forms"], ["lesson", "Lessons"], ["area", "Areas"]], "Group by") + (mb.length ? `<div class="in-ms">${mb.map(b => `<div class="in-bar wide hit" tabindex="0" data-tip="${esc(cap(b.name))}: missed ${b.l} of ${b.n}, likely range ${wilson(b.l, b.n).map(v => Math.round(100 * v)).join("–")}%"><span>${esc(cap(b.name))}</span><div><i class="o" style="width:${Math.round(100 * b.p / mxp)}%"></i></div><b>${Math.round(100 * b.p)}%</b></div>`).join("")}</div>` : `<p class="in-sub">Not enough attempts here yet.</p>`))}
-    ${card("What your ear misses", "From dictation: the share of each kind of phrase you missed.", Object.values(A.S.dc.m).reduce((s, v) => s + v[1], 0) >= 10 && window.DICTATE ? DICTATE.missBars(A.S.dc.m) : `<p class="in-sub">Do a few conversations in Dictation and this will show whether particles, endings, numbers or words trip you up.</p>`)}
-    ${card("Weak spots", "The items you've missed most.", ws.length ? `<ol class="weak">${ws.map(w => `<li><span class="chip">${esc(X.KINDS[w.kind])}</span> ${esc(X.labelFor(w.k))}<small>missed ${w.l}×</small></li>`).join("")}</ol><button class="btn" id="in-weak">Practise these ${ws.length}</button>` : `<p class="in-sub">Nothing yet. Items you miss will collect here.</p>`)}
+    ${kanjiGrid()}
     ${card("Reviews coming up", "Today includes anything overdue. New items aren't counted.", due.map((n, i) => `<div class="in-bar"><span>${i === 0 ? "Today" : i === 1 ? "Tomorrow" : D(t + i, { weekday: "short" })}</span><div><i style="width:${Math.round(100 * n / dm)}%"></i></div><b>${n}</b></div>`).join(""))}
     </div>`;
   }
-  const SETS = [["daily", "Daily totals", "One row per day and area: right, total, plus that day's minutes and XP"], ["reviews", "Every answer", "One row per answer since the app began recording them: time, item, grade, days since last seen, seconds"], ["items", "Every item", "One row per card you've started: attempts, misses, current gap, next due date"]];
+  const SETS = [["daily", "Daily totals", "One row per day and area: right, total, plus that day's minutes and XP"], ["reviews", "Every answer", "One row per answer since the app began recording them: time, item, grade, days since last seen, seconds"], ["items", "Every item", "One row per card you've started: attempts, misses, current gap, next due date"], ["mistakes", "Every mistake", "One row per mistake with a clear cause: the pattern, what you said, the answer, and whether you've since fixed it"], ["listening", "Every conversation", "One row per listening question: plays, transcript opened, result"]];
   function csv(which) {
     const q = v => { let s = String(v === null || v === undefined ? "" : v); if (/^[=+\-@]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }, iso = d => new Date(d * 864e5).toISOString().slice(0, 10), rows = [];
     if (which === "daily") { rows.push(["date", "weekday", "area", "right", "total", "day_minutes", "day_xp"]); Object.keys(L()).map(Number).sort((a, b) => a - b).forEach(d => [...X.LOGK, "lc"].forEach(k => { const e = L()[d][k]; if (e && e[1]) rows.push([iso(d), WD[(d + 3) % 7], k === "lc" ? "Listening conversations (also in Grammar)" : X.LOGNAME[k], e[0], e[1], mins(d), xp(d)]); })); }
     if (which === "reviews") { const GR = ["missed", "hard", "got it", "easy"], p2 = n => String(n).padStart(2, "0"); rows.push(["local_time", "area", "item", "result", "right", "answers", "days_since_last", "seconds"]); ev().forEach(e => { const dt = new Date(e[0] * 6e4), act = e[1].startsWith("a:"), a = act ? e[1].slice(2) : e[1][0]; rows.push([`${dt.getFullYear()}-${p2(dt.getMonth() + 1)}-${p2(dt.getDate())} ${p2(dt.getHours())}:${p2(dt.getMinutes())}`, X.LOGNAME[a] || a, act ? "" : A.JP.plain(X.labelFor(e[1])), e[5] ? "" : act ? (e[2] > 0 ? "right" : "wrong") : GR[e[2]], e[5] ? e[2] : e[2] > 0 ? 1 : 0, e[5] || 1, e[3] >= 0 ? e[3] : "", e[4] || ""]); }); }
     if (which === "items") { rows.push(["area", "item", "lesson", "attempts", "misses", "miss_rate", "gap_days", "ease", "next_due"]); cards().forEach(c => { const g = c.kind === "g" ? A.GI[c.k.split(":")[1]] : null; rows.push([X.KINDS[c.kind], A.JP.plain(X.labelFor(c.k)), g ? g.l : "", c.s, c.l, (c.l / c.s).toFixed(3), c.i, c.e, iso(c.d)]); }); }
+    const p3 = n => String(n).padStart(2, "0"), at = ms => { const d = new Date(ms); return `${d.getFullYear()}-${p3(d.getMonth() + 1)}-${p3(d.getDate())} ${p3(d.getHours())}:${p3(d.getMinutes())}`; };
+    if (which === "mistakes") { rows.push(["local_time", "group", "pattern", "item", "said", "answer", "english", "fixed_since"]); const GN = Object.fromEntries(GRP); (A.S.mk || []).forEach(e => rows.push([at(e[0]), GN[MINE.group(e[1])], MINE.name(e[1]), e[2] ? A.JP.plain(X.labelFor(e[2])) : "", e[3], A.JP.plain(e[4]), e[5], e[6]])); }
+    if (which === "listening") { rows.push(["local_time", "conversation", "plays", "transcript_opened", "right"]); (A.S.le || []).forEach(e => rows.push([at(e[0]), e[1], e[2], e[3], e[4]])); }
     return { n: rows.length - 1, text: rows.map(r => r.map(q).join(",")).join("\r\n") };
+  }
+  // ---------- kanji: reading against drawing ----------
+  function kanjiGrid() {
+    const K = window.KANJI && KANJI.states ? KANJI.states() : []; if (!K.length) return "";
+    const st = k => !k.r && !k.w ? 0 : k.r === 2 && k.w === 2 ? 4 : k.r === 2 && k.w < 2 ? 3 : k.w === 2 ? 2 : 1, N = [0, 0, 0, 0, 0]; K.forEach(k => N[st(k)]++);
+    const R = ["not started", "learning", "known"], W = ["not drawn yet", "drawn from memory once or twice", "known"];
+    return card("Reading kanji against drawing them", N[3] ? `${pl(N[3], "kanji").replace("kanjis", "kanji")} you can read but can't draw reliably yet. Tap one to practise it.` : "Known means right after a gap of a week or more. Tap a kanji to study it.", `<div class="in-kj">${K.map(k => `<button class="q${st(k)}" data-kj="${k.c}" lang="ja" aria-label="${esc(k.c)}, ${esc(k.m)}. Reading: ${R[k.r]}. Drawing: ${W[k.w]}.">${k.c}</button>`).join("")}</div><p class="in-key">${[[4, "Read and draw"], [3, "Read only"], [2, "Draw only"], [1, "Learning"], [0, "Not started"]].filter(([i]) => N[i]).map(([i, l]) => `<span><i class="k-sq q${i}"></i>${l} (${N[i]})</span>`).join("")}</p>`, "wide");
+  }
+  // ---------- mistakes ----------
+  const GRP = [["all", "All"], ["p", "Particles"], ["f", "Verbs"], ["g", "Grammar"], ["w", "Words"], ["s", "Sounds"]];
+  const per100 = () => { const t = today(), o = []; for (let i = 11; i >= 0; i--) { const m = mon(t) - 7 * i, n = span(m, Math.min(t, m + 6), cnt), k = (A.S.mk || []).filter(e => { const d = X.dayOf(e[0] / 6e4); return d >= m && d <= m + 6; }).length; o.push([m, k, n, n >= 10 ? 100 * k / n : null]); } return o; };
+  function drawPer(W, H) {
+    const p = per100(), f = p.filter(x => x[3] !== null && (x[1] || X.dayOf(MINE.first() / 6e4) <= x[0] + 6)), m = { l: 34, r: 40, t: 14, b: 24 }, top = nice(Math.max(5, ...f.map(x => x[3]))), x = i => m.l + (W - m.l - m.r) * (f.length === 1 ? .5 : i / (f.length - 1)), y = v => H - m.b - (H - m.t - m.b) * v / top, q = f.map((v, i) => [x(i), y(v[3])]), e = q[q.length - 1]; if (!e) return "";
+    return grid(W, m, [0, top / 2, top], y) + `<path class="ln now" d="${path(q)}"/>` + q.map(v => `<circle class="dt now" r="4" cx="${v[0]}" cy="${v[1]}"/>`).join("") + `<text class="vl" x="${e[0] + 8}" y="${e[1] + 4}">${f[f.length - 1][3].toFixed(1)}</text>` + f.map((v, i) => (i === 0 || i === f.length - 1 ? `<text class="ax" x="${x(i)}" y="${H - 6}" text-anchor="${f.length === 1 ? "middle" : i ? "end" : "start"}">${D(v[0])}</text>` : "") + hit(x(i) - 14, m.t, 28, H - m.t - m.b, `Week of ${D(v[0])}: ${pl(v[1], "mistake")} in ${pl(v[2], "answer")}, ${v[3].toFixed(1)} per 100`)).join("");
+  }
+  function matrix() { // which particle was said, against the one needed
+    const m = {}, S = {}, N = {}; MINE.patterns(ui.md, "p").forEach(p => { const [a, b] = p.tag.slice(2).split(">"); m[a + ">" + b] = p.n; S[a] = (S[a] || 0) + p.n; N[b] = (N[b] || 0) + p.n; });
+    const rs = Object.keys(S).sort((a, b) => S[b] - S[a]).slice(0, 7), cs = Object.keys(N).sort((a, b) => N[b] - N[a]).slice(0, 7), mx = Math.max(1, ...Object.values(m)); if (!rs.length) return "";
+    return `<div class="in-tb"><table class="in-mx"><thead><tr><th><span class="note">You said ↓ needed →</span></th>${cs.map(c => `<th lang="ja">${c}</th>`).join("")}</tr></thead><tbody>${rs.map(a => `<tr><th lang="ja">${a === "-" ? "left out" : a}</th>${cs.map(b => { const v = m[a + ">" + b] || 0; return `<td class="m${v ? Math.min(4, Math.ceil(4 * v / mx)) : 0} hit" ${v ? `tabindex="0" data-tip="${a === "-" ? "Left out" : "Said " + a + " for"} ${b}: ${pl(v, "time")}"` : ""}>${v || ""}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>`;
+  }
+  function miss() {
+    const ws = X.weakSpots(10), mb = missBy(ui.miss).slice(0, 12), mxp = Math.max(.01, ...mb.map(b => b.p)), M = window.MINE, P = M ? M.patterns(ui.md, ui.mg) : [], mx = Math.max(1, ...P.map(p => Math.max(p.n, p.was))), old = M && M.first() && (Date.now() - M.first()) / 864e5 > ui.md * 1.2, sel = P.find(p => p.tag === ui.mt), total = P.reduce((s, p) => s + p.n, 0), per = M && M.first() ? per100().filter(x => x[3] !== null && x[1]) : [];
+    const dl = p => !old ? "" : p.n === p.was ? "same" : p.n < p.was ? `▼ ${p.was - p.n}` : `▲ ${p.n - p.was}`;
+    return `<div class="in-grid">
+    ${card("Your mistake patterns", M && M.first() ? `${pl(total, "mistake")} with a clear cause in the last ${ui.md} days, recorded since ${D(X.dayOf(M.first() / 6e4))}.${old ? ` The arrow compares with the ${ui.md} days before.` : " Comparisons start once there's an earlier period to compare with."} Tap a row for your examples.` : "", `<div class="in-ctl">${segs("mg", GRP, "Kind of mistake")}${segs("md", [[30, "30 days"], [90, "90 days"]], "Period")}</div>` + (P.length ? `<div class="in-ms">${P.slice(0, 10).map(p => `<button class="in-bar mk ${sel === p ? "sel" : ""}" data-mt="${esc(p.tag)}" aria-expanded="${sel === p}"><span>${esc(p.name)}</span><div><i class="o" style="width:${Math.round(100 * p.n / mx)}%"></i>${old && p.was ? `<u style="left:${Math.round(100 * p.was / mx)}%"></u>` : ""}</div><b>${p.n}</b><small class="${p.n < p.was ? "dn" : p.n > p.was ? "up" : ""}">${dl(p)}</small></button>${sel === p ? `<div class="in-mk">${p.ex.length ? `<ul>${p.ex.slice(0, 4).map(e => `<li>${e[3] ? `<s lang="ja">${esc(e[3])}</s>` : ""}<b lang="ja">${A.ruby(e[4])}</b>${e[5] ? `<span>${esc(e[5])}</span>` : ""}</li>`).join("")}</ul>` : `<p class="in-sub">No example sentences for this one.</p>`}<button class="btn" data-mdrill="${esc(p.tag)}">Drill this</button></div>` : ""}`).join("")}</div>${old ? `<p class="in-key"><span><i class="k-sq o"></i>Last ${ui.md} days</span><span><i class="k-mark"></i>The ${ui.md} days before</span></p>` : ""}<button class="btn" id="in-mist" style="margin-top:12px">Start a mistakes session</button>` : `<p class="in-sub">${M && M.first() ? "Nothing here for this period." : "The app has just started recording why an answer was wrong: the particle, the verb form, a long vowel. Your patterns will build up here as you practise."}</p>`), "wide")}
+    ${per.length > 1 ? card("Mistakes per 100 answers", "By week. This is the line to push down: it allows for weeks when you simply practised more.", box("in-per", "Mistakes per 100 answers by week")) : ""}
+    ${M && M.patterns(ui.md, "p").length ? card("Particle mix-ups", "Each cell is how often you said one particle where another belonged.", matrix()) : ""}
+    ${card("What you miss most often", "Share of attempts missed. Rows with very few attempts are left out.", segs("miss", [["form", "Verb forms"], ["lesson", "Lessons"], ["area", "Areas"]], "Group by") + (mb.length ? `<div class="in-ms">${mb.map(b => `<div class="in-bar wide hit" tabindex="0" data-tip="${esc(cap(b.name))}: missed ${b.l} of ${b.n}, likely range ${wilson(b.l, b.n).map(v => Math.round(100 * v)).join("–")}%"><span>${esc(cap(b.name))}</span><div><i class="o" style="width:${Math.round(100 * b.p / mxp)}%"></i></div><b>${Math.round(100 * b.p)}%</b></div>`).join("")}</div>` : `<p class="in-sub">Not enough attempts here yet.</p>`))}
+    ${card("What your ear misses", "From dictation: the share of each kind of phrase you missed.", Object.values(A.S.dc.m).reduce((s, v) => s + v[1], 0) >= 10 && window.DICTATE ? DICTATE.missBars(A.S.dc.m) : `<p class="in-sub">Do a few conversations in Dictation and this will show whether particles, endings, numbers or words trip you up.</p>`)}
+    ${card("Weak spots", "The items you've missed most.", ws.length ? `<ol class="weak">${ws.map(w => `<li><span class="chip">${esc(X.KINDS[w.kind])}</span> ${esc(X.labelFor(w.k))}<small>missed ${w.l}×</small></li>`).join("")}</ol><button class="btn" id="in-weak">Practise these ${ws.length}</button>` : `<p class="in-sub">Nothing yet. Items you miss will collect here.</p>`)}
+    </div>`;
+  }
+  // ---------- listening effort ----------
+  const EFF = [["one", "Right first time"], ["more", "Right after more plays"], ["peek", "Right with the transcript"], ["no", "Wrong"]];
+  function effort() {
+    const a = window.MINE ? MINE.effort(0, 30) : { n: 0 }, b = window.MINE ? MINE.effort(30, 60) : { n: 0 }, row = (e, l) => `<div class="in-str"><div class="in-sth"><span>${l}</span><b>${pct(e.one, e.n)}% first time</b></div><div class="in-stk">${EFF.map(([k, n]) => e[k] ? `<i class="ef-${k} hit" tabindex="0" style="flex:${e[k]}" data-tip="${n}: ${e[k]} of ${e.n}"></i>` : "").join("")}</div></div>`;
+    return card("How hard you have to listen", "Getting it right on one play, without reading, is what the real test asks for.", a.n >= 5 ? `<div class="in-st">${row(a, `Last 30 days (${a.n})`)}${b.n >= 5 ? row(b, `The 30 days before (${b.n})`) : ""}</div><p class="in-key">${EFF.map(([k, n]) => `<span><i class="k-sq ef-${k}"></i>${n}</span>`).join("")}</p>` : later(a.n, 5, "Plays and transcript use are now recorded. This fills in after 5 listening conversations:"));
   }
   function data() {
     const t = today(), ds = Array.from({ length: 30 }, (_, i) => t - i).filter(d => cnt(d));
@@ -252,6 +293,9 @@
     c.querySelectorAll("[data-act]").forEach(b => b.onclick = () => F[+b.dataset.act].act[1]());
     c.querySelectorAll("[data-les]").forEach(b => b.onclick = () => { ui.lesson = +b.dataset.les; open(true, `[data-les="${ui.lesson}"]`); });
     if ($("#in-les")) $("#in-les").onclick = () => openLesson(ui.lesson || Math.min(50, A.S.set.lesson));
+    c.querySelectorAll("[data-mt]").forEach(b => b.onclick = () => { ui.mt = ui.mt === b.dataset.mt ? "" : b.dataset.mt; open(true, `[data-mt="${b.dataset.mt}"]`); });
+    c.querySelectorAll("[data-mdrill]").forEach(b => b.onclick = () => MINE.start(b.dataset.mdrill)); if ($("#in-mist")) $("#in-mist").onclick = () => MINE.start();
+    c.querySelectorAll("[data-kj]").forEach(b => b.onclick = () => KANJI.detail(b.dataset.kj));
     if ($("#in-weak")) $("#in-weak").onclick = () => X.drill(X.weakSpots(10).map(w => w.k));
     if ($("#in-goal")) $("#in-goal").onclick = () => { A.go("lessons"); setTimeout(() => window.LESSONS && LESSONS.goal && LESSONS.goal(), 50); };
     const msg = s => { const m = $("#in-msg"); if (m) m.textContent = s; };
@@ -273,10 +317,10 @@
   function open(stay, focusSel) {
     const y = scrollY; if (obs) obs.disconnect(); drawn.clear();
     obs = new ResizeObserver(es => es.forEach(e => { const f = drawn.get(e.target); if (f) f(); }));
-    const F = ui.tab === "over" ? findings() : [], body = { over, trend, mem, data }[ui.tab]();
-    $("#card").innerHTML = `<h1 class="h1">Your progress</h1><div class="in-tabs" role="tablist">${[["over", "Overview"], ["trend", "Trends"], ["mem", "Memory"], ["data", "Data"]].map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${ui.tab === k}">${l}</button>`).join("")}</div>${body}`;
+    const F = ui.tab === "over" ? findings() : [], body = { over, trend, mem, miss, data }[ui.tab]();
+    $("#card").innerHTML = `<h1 class="h1">Your progress</h1><div class="in-tabs" role="tablist">${[["over", "Overview"], ["trend", "Trends"], ["mem", "Memory"], ["miss", "Mistakes"], ["data", "Data"]].map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${ui.tab === k}">${l}</button>`).join("")}</div>${body}`;
     $("#side").innerHTML = ""; $("#main").classList.remove("two");
-    chart("in-race", 200, drawRace); chart("in-grow", 230, drawGrow); chart("in-daily", 220, drawDaily); chart("in-resp", 210, drawResp); chart("in-recall", 230, drawRecall); chart("in-hours", 210, drawHours);
+    chart("in-race", 200, drawRace); chart("in-grow", 230, drawGrow); chart("in-daily", 220, drawDaily); chart("in-resp", 210, drawResp); chart("in-recall", 230, drawRecall); chart("in-hours", 210, drawHours); chart("in-per", 200, drawPer);
     if (ui.tab === "trend") [...X.LOGK, "lc"].forEach(k => chart("in-sp-" + k, 38, (W, H) => spark(k, W, H)));
     if (ui.tab === "trend" && (A.S.mock || []).length) X.drawTrend(A.S.mock.slice(-12));
     wire(F); tipFor(null);
@@ -286,8 +330,8 @@
   function nudge() { const R = race(); if (!R.has) return ""; return R.diff > 0 ? `${fmt(R.diff)} answers ahead of this point last week` : R.left ? `${pl(R.left, "more answer")} by Sunday to match last week` : "Level with last week"; }
 
   document.head.insertAdjacentHTML("beforeend", `<style id="insights-css">
-.in-tabs{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:3px solid var(--line);margin:4px 0 14px}
-.in-tabs button{font:inherit;font-weight:600;font-size:15px;min-height:44px;padding:6px 2px;border:0;background:none;color:var(--mute);cursor:pointer;margin-bottom:-3px;border-bottom:3px solid transparent}
+.in-tabs{display:grid;grid-template-columns:repeat(5,auto);border-bottom:3px solid var(--line);margin:4px 0 14px}
+.in-tabs button{font:inherit;font-weight:600;font-size:14.5px;min-height:44px;padding:6px 1px;border:0;background:none;color:var(--mute);cursor:pointer;margin-bottom:-3px;border-bottom:3px solid transparent}
 .in-tabs [aria-selected=true]{color:var(--ink);border-color:var(--ai);font-weight:700}
 .in-grid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
 @media(min-width:760px){.in-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.in-grid{align-items:start}.in-card.wide{grid-column:1/-1}.a-find{grid-column:2;grid-row:1/span 2}.a-rec{grid-column:1;grid-row:2}}
@@ -299,7 +343,7 @@
 @media(max-width:420px){.in-board{grid-template-columns:repeat(2,1fr)}}
 .in-segs{display:flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;margin:0 0 10px;width:fit-content;max-width:100%}
 .in-segs button{font:inherit;font-size:14px;min-height:40px;padding:4px 11px;border:0;border-left:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}.in-segs button:first-child{border-left:0}.in-segs .on{background:var(--ai);color:var(--on-ai);font-weight:700}
-.in-ctl{display:flex;flex-wrap:wrap;gap:0 10px}
+.in-ctl .in-segs{flex-wrap:wrap}.in-ctl .in-segs button{white-space:nowrap;flex:1 0 auto}.in-ctl{display:flex;flex-wrap:wrap;gap:0 10px}
 .in-ch{width:100%;min-width:0}.in-ch svg{display:block;overflow:visible}
 .in-ch .gl{stroke:var(--line);stroke-width:1}.in-ch .ax{font-size:12px;fill:var(--mute)}.in-ch .ax.on{fill:var(--ink);font-weight:700}.in-ch .ax.sm{font-size:11px}
 .in-ch .vl{font-size:13px;font-weight:700;fill:var(--ink)}.in-ch .vl.big{font-size:16px}
@@ -331,10 +375,16 @@
 .in-wait p{font-size:14px;line-height:1.45;color:var(--mute);margin:8px 0 0}.in-wb{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.in-wb i{display:block;height:100%;background:var(--in-g)}
 .in-ex{list-style:none;margin:0;padding:0;display:grid;gap:12px}.in-ex li{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}.in-ex li>div:first-child{flex:1 1 220px}.in-ex p{margin:0;font-size:14px;color:var(--mute);line-height:1.4}.in-exb{display:flex;gap:8px}
 .in-tb{overflow-x:auto}.in-tb table{width:100%;border-collapse:collapse;font-size:14.5px;font-variant-numeric:tabular-nums}.in-tb th,.in-tb td{padding:7px 4px;text-align:right;border-bottom:1px solid var(--line)}.in-tb th:first-child,.in-tb td:first-child{text-align:left}.in-tb th{font-size:13px;color:var(--mute)}
+.in-kj{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:4px}.in-kj button{aspect-ratio:1;border:1.5px solid var(--line);border-radius:8px;font:700 21px/1 var(--jp);color:var(--ink);cursor:pointer;padding:0;background:var(--bg)}
+.in-kj .q0,.k-sq.q0{background:var(--bg);border:1.5px dashed var(--line);color:var(--mute)}.in-kj .q1,.k-sq.q1{background:var(--s1)}.in-kj .q2,.k-sq.q2{background:var(--s2)}.in-kj .q3,.k-sq.q3{background:color-mix(in srgb,var(--shu) 24%,var(--bg));border-color:var(--shu)}.in-kj .q4,.k-sq.q4{background:var(--in-g);color:var(--on-ai);border-color:var(--in-g)}
+.in-bar.mk{font:inherit;width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer;grid-template-columns:minmax(8.6em,1.3fr) 1fr 1.8em 3em;min-height:44px;border-radius:8px;padding:2px 4px}.in-bar.mk.sel{background:var(--panel)}.in-bar.mk>div{position:relative}.in-bar.mk u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}.in-bar.mk small{font-size:13px;color:var(--mute);text-align:right;white-space:nowrap}.in-bar.mk small.dn{color:var(--ok)}.in-bar.mk small.up{color:var(--shu)}
+.in-mk{padding:4px 8px 12px;border-left:3px solid var(--shu);margin:2px 0 8px}.in-mk ul{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:10px}.in-mk li s{display:block;color:var(--mute);font-family:var(--jp)}.in-mk li b{display:block;font-family:var(--jp);font-size:17px}.in-mk li span{display:block;font-size:14px;color:var(--mute)}
+.in-mx th,.in-mx td{text-align:center!important;min-width:34px}.in-mx thead th:first-child .note{font-size:12px;font-weight:500}.in-mx .m1{background:color-mix(in srgb,var(--shu) 16%,var(--bg))}.in-mx .m2{background:color-mix(in srgb,var(--shu) 32%,var(--bg))}.in-mx .m3{background:color-mix(in srgb,var(--shu) 52%,var(--bg))}.in-mx .m4{background:var(--shu);color:var(--bg);font-weight:700}
+.ef-one{background:var(--in-g)}.ef-more{background:var(--s3)}.ef-peek{background:var(--s1)}.ef-no{background:var(--shu)}.k-sq.o{background:var(--shu)}
 .in-def{margin:6px 0 0;padding-left:18px;display:grid;gap:7px;font-size:14.5px;line-height:1.45}
 .cal i.hit{cursor:pointer}
 #in-tip{position:fixed;z-index:60;max-width:min(280px,calc(100vw - 16px));padding:7px 11px;border-radius:8px;background:var(--board);color:#fff;font-size:14px;line-height:1.35;pointer-events:none;opacity:0;transition:opacity .12s;box-shadow:0 2px 10px rgba(0,0,0,.35)}#in-tip.show{opacity:1}
 .rl-race{display:flex;align-items:center;gap:8px;width:100%;margin:10px 0 0;padding:10px 12px;min-height:44px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-size:14.5px;text-align:left;cursor:pointer}.rl-race i{color:var(--ai);font-style:normal;margin-left:auto;font-weight:700}
 </style>`);
-  window.INSIGHTS = { open: () => open(false), nudge, _t: { findings, race, growth, recall, csv, records, missBy } };
+  window.INSIGHTS = { show: tab => { ui.tab = tab; keep(); A.go("progress"); }, open: () => open(false), nudge, _t: { findings, race, growth, recall, csv, records, missBy } };
 })();

@@ -562,7 +562,14 @@
     if (slow) slow.onclick = () => A.speak(text, true);
     wireNext();
   }
+  // What went wrong, for the mistake log: a particle or verb form if that's the only difference, otherwise the grammar point.
+  function slip(q) {
+    const txt = o => { const d = document.createElement("div"); d.innerHTML = String(o && o.h || ""); d.querySelectorAll("rt").forEach(r => r.remove()); return d.textContent; };
+    const a = txt((q.opts || [])[q.pick]), b = txt((q.opts || []).find(o => o.ok)); if (q.t === "dlg" || !q.p) return;
+    MINE.log([(a && b && MINE.pairTag(a, b)) || "l:" + q.p.id], { key: "g:" + q.p.id, said: /[ぁ-ん一-鿿]/.test(a) ? a : "" });
+  }
   function answer(q, ok) {
+    if (window.MINE && !q.retry) try { if (q.t === "dlg") MINE.heard(q.di, q.plays || 0, q.peek, ok); else if (!ok) slip(q); } catch (e) {}
     sfx(ok);
     const first = !q.retry;
     if (first) {
@@ -902,6 +909,7 @@
   let dlgRun = 0;
   function markLine(i) { document.querySelectorAll(".lx-tl").forEach(el => el.classList.toggle("on", +el.dataset.l === i)); }
   function playDlg(d, slow, only) {
+    if (only === undefined && R && R.qs[R.i] && R.qs[R.i].d === d && R.qs[R.i].pick === undefined) R.qs[R.i].plays = (R.qs[R.i].plays || 0) + 1;
     const id = ++dlgRun;
     const idx = only !== undefined ? [only] : d.lines.map((_, i) => i);
     const step = k => {

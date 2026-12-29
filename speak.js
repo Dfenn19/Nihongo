@@ -130,6 +130,7 @@
     else { const key = new RegExp(s.t === "qa" ? s.q.key : s.tn.key); const n = JP.normRec(said); ok = !!said && n.length >= 2 && key.test(n); }
     const first = SS.scores[SS.i] === undefined;
     SS.scores[SS.i] = Math.max(SS.scores[SS.i] || 0, ok ? (pct !== undefined ? pct / 100 : 1) : (pct || 0) / 100 * .7);
+    if (first && said && s.t === "say" && pct < 100 && window.MINE && window.EXPLAIN) try { MINE.log(MINE.tagsOf(EXPLAIN.typed(said, s.it.a, { en: s.it.en, pat: s.d.pat })), { said, target: s.it.a, en: s.it.en }); } catch (e) {}
     SS.res = { said, ok, pct, check: chk, note };
     if (said || giveUp) {
       const xp = ok ? (first ? 5 : 2) : 1; SS.xp += xp; A.addXP(xp); A.logActivity("sp", ok ? 1 : 0, 1);
