@@ -42,7 +42,7 @@
       <h2 class="sech" id="sp-qa">Answer out loud</h2><p class="note">You hear a question and answer it about yourself. Only the grammar point is checked, so any true answer works.</p>
       <div class="hub"><button class="hubc pri" id="qa-go"><span class="gl">問</span><span><b>8 questions</b><span>Mixed questions up to lesson ${L}</span>${badge("qa")}</span></button></div>
       <h2 class="sech" id="sp-mis">Missions</h2><p class="note">Role-plays for travel in Japan. The other person speaks; you reply.</p>
-      <div class="hub">${SD.mis.map(m => `<button class="hubc" data-mis="${m.id}"><span class="gl">旅</span><span><b>${esc(m.t)}</b><span lang="ja">${esc(m.jp)}</span>${badge(m.id)}</span></button>`).join("")}</div>`;
+      <div class="hub">${SD.mis.map(m => `<button class="hubc" data-mis="${m.id}"><span class="gl">旅</span><span><b>${esc(m.t)}</b>${ruby(m.jp)}${badge(m.id)}</span></button>`).join("")}</div>`;
     $("#card").querySelectorAll("[data-sub]").forEach(b => b.onclick = () => runSub(SD.sub.find(d => d.id === b.dataset.sub)));
     $("#card").querySelectorAll("[data-mis]").forEach(b => b.onclick = () => runMis(SD.mis.find(m => m.id === b.dataset.mis)));
     $("#qa-go").onclick = runQA;
@@ -69,10 +69,10 @@
     if (s.t === "intro") {
       body = `<span class="lx-kind">Substitution drill · lesson ${s.d.l}</span><p class="lx-intro pat" style="font-size:clamp(24px,5vw,32px);font-weight:900;margin:4px 0" lang="ja">${ruby(s.d.pat)}</p><p class="lx-en">${esc(s.d.t)}</p>
         <h4 style="margin:12px 0 4px;font-size:14px;color:var(--mute)">Example</h4><ul class="lx-ex"><li><div class="jp" lang="ja">${ruby(s.d.ex[0])}</div><div class="e">${esc(s.d.ex[1])}</div><button class="lx-play" id="sp-ex">▶ Play</button></li></ul>
-        <p class="lx-note">You'll get cue words like 「${esc(s.d.items[0].cue)}」. Build the full sentence with the pattern and say it out loud, then check.</p>
+        <p class="lx-note">You'll get cue words like 「${ruby(s.d.items[0].cue)}」. Build the full sentence with the pattern and say it out loud, then check.</p>
         <button class="lx-go next" id="sp-next" style="margin-top:14px">Start →</button>`;
     } else if (s.t === "say") {
-      body = `<span class="lx-kind">Say it · ${esc(JP.plain(s.d.pat))}</span><p class="lx-ask">Make a sentence from these words:</p><p class="lx-q" lang="ja" style="font-weight:800">${esc(s.it.cue)}</p><p class="lx-en">${esc(s.it.en)}</p>` + (SS.res ? resultHTML(s) : answerBox());
+      body = `<span class="lx-kind">Say it · ${esc(JP.plain(s.d.pat))}</span><p class="lx-ask">Make a sentence from these words:</p><p class="lx-q" lang="ja" style="font-weight:800">${ruby(s.it.cue)}</p><p class="lx-en">${esc(s.it.en)}</p>` + (SS.res ? resultHTML(s) : answerBox());
     } else if (s.t === "qa") {
       body = `<span class="lx-kind">Answer out loud</span><p class="lx-ask">Listen to the question and answer it about yourself.</p>
         <button class="lx-play lx-big" id="sp-say">▶ Play the question</button><button class="lx-play" id="sp-slow">Slow</button>
