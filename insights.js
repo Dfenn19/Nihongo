@@ -334,7 +334,7 @@
 .in-tabs button{font:inherit;font-weight:600;font-size:14.5px;min-height:44px;padding:6px 1px;border:0;background:none;color:var(--mute);cursor:pointer;margin-bottom:-3px;border-bottom:3px solid transparent}
 .in-tabs [aria-selected=true]{color:var(--ink);border-color:var(--ai);font-weight:700}
 .in-grid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
-@media(min-width:760px){.in-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.in-grid{align-items:start}.in-card.wide{grid-column:1/-1}.a-find{grid-column:2;grid-row:1/span 2}.a-rec{grid-column:1;grid-row:2}}
+@media(min-width:700px){.in-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.in-grid{align-items:start}.in-card.wide{grid-column:1/-1}.a-find{grid-column:2;grid-row:1/span 2}.a-rec{grid-column:1;grid-row:2}}
 .in-card{background:var(--bg);border:1.5px solid var(--line);border-radius:14px;padding:14px;min-width:0}
 .in-card h2{font-size:19px;line-height:1.25;margin:0 0 4px}.in-card h3{font-size:15px;margin:14px 0 4px}
 .in-sub{font-size:14px;line-height:1.45;color:var(--mute);margin:0 0 10px}

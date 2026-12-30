@@ -164,7 +164,7 @@
   const classLesson = () => +A.S.set.lesson || 35;
   const sayable = s => String(s).replace(/（[^）]*）/g, "").replace(/(^|\s)[AB]:\s*/g, "$1").trim();
   const fill = it => it.q.replace("＿＿", it.a);
-  const blankHTML = (q, inner, cls) => ruby(q).replace("＿＿", `<span class="lx-blank ${cls || ""}">${inner || "&nbsp;"}</span>`);
+  const blankHTML = (q, inner, cls) => ruby(q).replace(/ data-r="[^"]*"/, "").replace("＿＿", `<span class="lx-blank ${cls || ""}">${inner || "&nbsp;"}</span>`);
   function starsTxt(n) { return "★".repeat(n) + "☆".repeat(3 - n); }
   function stars(n) { return Array.from({ length: 3 }, (_, i) => i < n ? `<i style="animation-delay:${i * .15}s">★</i>` : "★").join(""); }
   const streak = () => A.streak();
