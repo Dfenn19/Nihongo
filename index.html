@@ -882,8 +882,12 @@ function go(r){
 window.addEventListener("popstate", e => {
   if (ignorePop) { ignorePop = false; return; }
   if (EX && exTimer && !EX.leave) { EX.leave = 1; history.pushState({r: route, s: 1}, ""); toast("You're in the mock exam. Press back again within 3 seconds to leave it."); setTimeout(() => { if (EX) EX.leave = 0; }, 3000); return; }
-  startMode((e.state && e.state.r) || "today", true);
+  const st = e.state || {};
+  startMode(st.r || "today", true);
 });
+// A page inside a page (one lesson, one kanji) gets its own step, so phone back returns to the list it came from.
+function subPage(id){ const st = history.state || {}; if (st.s) return; history[st.sub ? "replaceState" : "pushState"]({r: route, sub: id}, ""); }
+function upPage(home){ if (history.state && history.state.sub) history.back(); else home(); }
 function focus(on){
   document.body.classList.toggle("focus", !!on);
   // Sessions other than card reviews bring no side panel, so the screen underneath's (Today's week) mustn't linger.
@@ -1865,7 +1869,7 @@ function renderQuiz(){
 
 // ---------- standalone extras, backup ----------
 const STANDALONE = !!window.APP_STANDALONE;
-const APP_VERSION = "31 Dec, fuller open layout";
+const APP_VERSION = "31 Dec, lesson buttons fixed";
 const RECORD = STANDALONE && !!(navigator.mediaDevices && window.MediaRecorder);
 function makeWebSpeech(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return null;
@@ -2001,7 +2005,7 @@ function wireBackup(){
 }
 // ---------- bridge for lessons.js ----------
 window.APP = { $, esc, ruby, JP, speak, toast, shuffle, rollDay, logReview, save, renderStats, knownNow, dayTotal, go, focus, stopAudio, addXP, isoDay, fmtDate, logActivity,
-  streak: () => streakInfo().n, back: () => startMode(homeOf(route)), planEvent, setRoute: r => { route = r; markNav(r); }, startSession, get route(){ return route; },
+  streak: () => streakInfo().n, back: () => startMode(homeOf(route)), sub: subPage, up: upPage, planEvent, setRoute: r => { route = r; markNav(r); }, startSession, get route(){ return route; },
   get S(){ return S; }, get N5(){ return N5; }, get V(){ return V; }, get dict(){ return dict; }, get G(){ return G; }, get GI(){ return GI; },
   data: { LOGK, LOGNAME, ALLK, KINDS, FL, get N5(){ return N5; }, inScope, labelFor, weakSpots, drawTrend, events, saveFile, drill: ks => { if (ks.length) startSession(ks, "today"); }, verbTotal: () => V.reduce((n, v) => n + FORMS.filter(([f]) => v[3][f]).length, 0), dayOf: min => JP.dayNum(new Date(min * 6e4)) } };
 // ---------- boot ----------

@@ -339,7 +339,8 @@
     R = null;
     $("#card").innerHTML = `<p class="hint">Loading lessons…</p>`;
     $("#side").innerHTML = "";
-    loadData().then(home);
+    const st = history.state || {};   // phone back out of a lesson's questions returns to that lesson
+    loadData().then(() => { if (!ownPage()) return; if (st.r === "lessons" && st.sub) lesson(st.sub); else home(); });
   }
 
   function home() {
@@ -374,19 +375,20 @@
   }
 
   function lesson(l) {
-    R = null; A.focus(false);
+    R = null; A.sub(l); A.focus(false);
     const d = store()[l] || {}, ps = pts(l), hwN = hwSeq(l).length, lrN = learnSeq(l).filter(q => q.t !== "intro").length;
     $("#card").innerHTML = `<button class="lx-back" id="lx-home">← All lessons</button>
       <h2 style="font-size:28px;margin:4px 0 0">第${l}課 · Lesson ${l}</h2>
       ${d.s ? `<p class="lx-note" style="margin-top:2px">${starsTxt(d.s)} best homework score ${d.b}%</p>` : ""}
       <ul class="lx-pts">${ps.map(p => `<li><b>${ruby(p.t)}</b><span>${esc(p.m)}</span></li>`).join("")}</ul>
       <div class="lx-acts">
-        <button class="lx-act" data-go="learn"><b>${d.lr ? "Learn it again" : "Learn it"}</b><span>Each grammar point explained, then ${lrN} quick questions with feedback</span></button>
-        <button class="lx-act alt" data-go="hw"><b>Homework</b><span>${hwN} questions${hasHW(l) ? ", written for this lesson" : ""} · scored with stars</span></button>
-        <button class="lx-act alt" data-go="sh"><b>Shadowing</b><span>Hear a sentence from this lesson, say it back, and see what you got right</span></button>
+        <button class="lx-act" data-step="learn"><b>${d.lr ? "Learn it again" : "Learn it"}</b><span>Each grammar point explained, then ${lrN} quick questions with feedback</span></button>
+        <button class="lx-act alt" data-step="hw"><b>Homework</b><span>${hwN} questions${hasHW(l) ? ", written for this lesson" : ""} · scored with stars</span></button>
+        <button class="lx-act alt" data-step="sh"><b>Shadowing</b><span>Hear a sentence from this lesson, say it back, and see what you got right</span></button>
       </div>`;
-    $("#lx-home").onclick = home;
-    $("#card").querySelectorAll("[data-go]").forEach(b => b.onclick = () => b.dataset.go === "sh" ? shadow(l) : start(l, b.dataset.go));
+    $("#lx-home").onclick = () => A.up(home);
+    // Not data-go: that belongs to the menu, which would open its own page on top of the lesson.
+    $("#card").querySelectorAll("[data-step]").forEach(b => b.onclick = () => b.dataset.step === "sh" ? shadow(l) : start(l, b.dataset.step));
     window.scrollTo({ top: 0 });
   }
 

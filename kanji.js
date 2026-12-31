@@ -153,7 +153,7 @@ body.kj-writing #card{padding-left:10px;padding-right:10px}
     const k = byC(c); if (!k) return;
     $("#card").innerHTML = `<button class="back" id="kj-back">← All kanji</button>${infoHTML(k, 1)}
       <div class="row"><button class="btn" id="kj-write">Practise writing it</button></div>`;
-    $("#kj-back").onclick = home;
+    A.sub(k.c); $("#kj-back").onclick = () => A.up(home);
     $("#kj-write").onclick = () => startSession([...steps(c), qWrite(k)].map(q => Object.assign(q, { free: 1 })));
     wireInfo(k); window.scrollTo({ top: 0 });
   }
