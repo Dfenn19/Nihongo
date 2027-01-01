@@ -369,9 +369,109 @@
     }
     return { target: ph.join(" "), notes };
   }
+  // ---------- your sentence against the answer, part by part ----------
+  // Each part of the answer is looked for anywhere in what was said, so one swap doesn't make everything after it look wrong.
+  // ops: numbered differences, smallest true set. you / ans: the two sentences cut into parts, each carrying its number.
+  const PHEAD = /^(から|までに|まで|より|には|では|は|が|を|に|で|へ|と|も|の|や|な)/;
+  function diff(said, target, shown) {
+    const S = bare(said), src = target.trim().split(/\s+/), show = shown && shown.length === src.length ? shown : src, n = src.length, used = new Array(S.length).fill(-1), P = src.map((p, k) => { const t = tailOf(p), b = bare(p); return { k, full: b, tail: t, body: t ? b.slice(0, -t.length) : b, raw: p.replace(/[。、？！「」]/g, "") }; });
+    const same = (s, p) => { const a = JP.normRec(s, p), b = JP.normRec(bare(p)); if (a === b || a === kana(p)) return true; if (!/[一-鿿]/.test(s + p) || Math.abs(a.length - b.length) > 4) return false; const c = JP.check(s, p); return c.score > .999 && !c.extra; };
+    const free = (i, j) => { for (let x = i; x < j; x++) if (used[x] >= 0) return false; return true; };
+    const find = (txt, k) => { let best = null; const L = bare(txt).length, R = kana(txt).length, hi = Math.max(L, R) + 2, lo = Math.max(1, Math.min(L, R) - 2);
+      for (let i = 0; i < S.length; i++) for (let j = Math.min(S.length, i + hi); j >= i + lo; j--) { if (!free(i, j) || !same(S.slice(i, j), txt)) continue; if (/[0-9一二三四五六七八九十]/.test(S[i]) && i && /[0-9一二三四五六七八九十]/.test(S[i - 1])) continue; const d = Math.abs(i / S.length - k / n); if (!best || d < best.d) best = { i, j, d }; }
+      return best; };
+    const claim = (p, f, full) => { p.at = [f.i, f.j]; p.ok = full; for (let x = f.i; x < f.j; x++) used[x] = p.k; };
+    const byLen = P.slice().sort((a, b) => b.full.length - a.full.length);
+    byLen.forEach(p => { const f = (p.full.length > 1 || /[一-鿿]/.test(p.full)) && find(p.raw, p.k); if (f) claim(p, f, true); });
+    byLen.filter(p => !p.at && p.tail && (p.body.length > 1 || /[一-鿿]/.test(p.body))).forEach(p => { const stem = p.raw.slice(0, -p.tail.length), f = find(stem, p.k); if (f) { claim(p, f, false); } });
+    // what follows each part that was found: its own particle, another one, or nothing
+    const gapAfter = j => { let e = j; while (e < S.length && used[e] < 0) e++; return S.slice(j, e); };
+    P.forEach(p => { if (!p.at) return; const g = gapAfter(p.at[1]), m = g.match(PHEAD); if (m && (!p.ok || g === m[0]) && !(m[0] === "な" && p.ok)) { p.got = m[0]; p.gat = [p.at[1], p.at[1] + m[0].length]; for (let x = p.gat[0]; x < p.gat[1]; x++) used[x] = p.k; } else p.got = ""; });
+    const found = P.filter(p => p.at).sort((a, b) => a.at[0] - b.at[0]), cover = P.reduce((s, p) => s + (p.at ? p.full.length : 0), 0) / P.reduce((s, p) => s + p.full.length, 0), ops = [], op = x => { x.n = ops.length; ops.push(x); return x; };
+    const need = new Map(P.map(p => [p.k, p])), slot = new Map(P.map(p => [p.k, p.k])); // slot: whose place each found part sits in
+    // order: two parts swapped, or one part out of place
+    const seq = found.map(p => p.k), rises = s => s.every((x, i) => !i || x > s[i - 1]); let swap = null;
+    if (!rises(seq)) {
+      for (let a = 0; a < seq.length && !swap; a++) for (let b = a + 1; b < seq.length && !swap; b++) { const t = seq.slice(); [t[a], t[b]] = [t[b], t[a]]; if (rises(t)) swap = [found[a], found[b]]; }
+      if (swap) { const [x, y] = swap, free2 = p => p.tail && p.tail !== "の" && p.ok; // whole phrases with their own particles may move freely before the verb
+        if (free2(x) && free2(y) && Math.max(x.k, y.k) < n - 1) swap = null; else { slot.set(x.k, y.k); slot.set(y.k, x.k); op({ t: "swap", a: x, b: y }); } }
+      if (!swap) { const lis = s => { const b = s.map((x, i) => { let m = [x]; for (let j = 0; j < i; j++) if (s[j] < x && L[j].length + 1 > m.length) m = L[j].concat(x); return (L[i] = m); }); return b.reduce((a, c) => c.length > a.length ? c : a, []); }, L = [], keep = lis(seq);
+        found.filter(p => !keep.includes(p.k)).forEach(p => { if (p.tail && p.tail !== "の" && p.ok && S.length !== p.at[1]) return; op({ t: "move", p }); }); }
+    }
+    // particles
+    found.forEach(p => { const w = need.get(slot.get(p.k)), got = p.got; if (slot.get(p.k) === p.k && p.ok) { if (got) op({ t: "xpart", p, got }); return; } const want = w.tail; if (slot.get(p.k) !== p.k && p.ok && p.tail === want) return; const g = p.ok && slot.get(p.k) !== p.k ? p.tail : got; if (g === want) return; op(want ? { t: "part", p: w, at: p, got: g, want } : { t: "xpart", p, got: g }); });
+    // one wrong letter where the particle should be (元気く なりました)
+    ops.forEach(o => { if (o.t !== "part" || o.got || o.at.ok) return; const j = o.at.at[1]; if (j < S.length && used[j] < 0 && (j + 1 === S.length || used[j + 1] >= 0) && /[ぁ-ん]/.test(S[j])) { o.got = S[j]; o.at.gat = [j, j + 1]; used[j] = o.at.k; } });
+    // stretches that match nothing, against the parts of the answer that weren't found
+    const gaps = []; for (let i = 0; i < S.length; i++) if (used[i] < 0) { let j = i; while (j < S.length && used[j] < 0) j++; gaps.push({ i, j, s: S.slice(i, j), prev: i ? used[i - 1] : -1, next: j < S.length ? used[j] : n }); i = j; }
+    const runs = []; P.forEach(p => { if (p.at) return; const l = runs[runs.length - 1]; if (l && l[l.length - 1].k === p.k - 1) l.push(p); else runs.push([p]); });
+    const place = k => slot.has(k) ? slot.get(k) : k, pairs = [];
+    runs.forEach(r => gaps.forEach(g => { const a = r[0].k, b = r[r.length - 1].k, near1 = (g.prev < 0 ? a === 0 : place(g.prev) === a - 1) + (g.next >= n ? b === n - 1 : place(g.next) === b + 1), c = JP.check(g.s, r.map(p => p.raw).join(" ")), like = c.score; if (near1 || like > .4) pairs.push({ r, g, v: near1 + like * 2 }); }));
+    pairs.sort((x, y) => y.v - x.v).forEach(({ r, g }) => { if (r.done || g.done) return; r.done = g.done = 1; op({ t: "sub", r, g }); });
+    runs.filter(r => !r.done).forEach(r => op({ t: "miss", r })); gaps.filter(g => !g.done).forEach(g => op({ t: "extra", g }));
+    // number them in the order they come up in the answer
+    const where = o => o.t === "swap" ? Math.min(o.a.k, o.b.k) : o.p ? place(o.p.k) : o.r ? o.r[0].k : o.g.prev < 0 ? -.5 : place(o.g.prev) + .5;
+    ops.sort((a, b) => where(a) - where(b)).forEach((o, i) => o.n = i + 1);
+    // the two lines
+    const you = [], mark = (i, j, o, c) => you.push({ i, j, n: o.n, c });
+    ops.forEach(o => { if (o.t === "swap") { mark(...o.a.at, o, "w"); mark(...o.b.at, o, "w"); } else if (o.t === "move") mark(o.p.at[0], (o.p.gat || o.p.at)[1], o, "w"); else if (o.t === "xpart") mark(...o.p.gat, o, "x"); else if (o.t === "part") { const a = o.at; if (a.gat) mark(...a.gat, o, "w"); else if (a.ok && a.tail) mark(a.at[1] - a.tail.length, a.at[1], o, "w"); else mark(a.at[1], a.at[1], o, "m"); } else if (o.t === "sub") mark(o.g.i, o.g.j, o, "w"); else if (o.t === "extra") mark(o.g.i, o.g.j, o, "x"); else { const k = o.r[0].k, pv = P.slice(0, k).reverse().find(p => p.at); const a = pv ? found.find(p => place(p.k) === pv.k) || pv : null, e = a ? (a.gat || a.at)[1] : 0; mark(e, e, o, "m"); } });
+    you.sort((a, b) => a.i - b.i || a.j - b.j); let pos = 0, y = ""; const num = k => `<i>${k}</i>`, t0 = s => esc(s);
+    you.forEach(m => { if (m.i < pos) return; y += t0(S.slice(pos, m.i)); y += m.c === "m" ? `<span class="cm m" aria-label="missing">${num(m.n)}</span>` : `<span class="cm ${m.c}">${num(m.n)}${t0(S.slice(m.i, m.j))}</span>`; pos = m.j; }); y += t0(S.slice(pos));
+    const am = {}; ops.forEach(o => { const put = (k, part) => { if (!(k in am)) am[k] = { n: o.n, part }; }; if (o.t === "swap") { put(o.a.k, "body"); put(o.b.k, "body"); } else if (o.t === "move") put(o.p.k, "all"); else if (o.t === "part") put(o.p.k, "tail"); else if (o.r) o.r.forEach((p, i) => put(p.k, i ? "more" : "all")); });
+    const box = document.createElement("div"); box.innerHTML = tap(show.join(" "));
+    const ws = show.map(p => cutUp(p).length); let w0 = 0; const kids = box.firstChild, els = cutUp(show.join(" ")).map((_, i) => kids.querySelector(`[data-w="${i}"]`));
+    show.forEach((p, k) => { const m = am[k]; if (m && m.part !== "more") for (let x = 0; x < ws[k]; x++) { const e = els[w0 + x]; if (!e) continue; e.classList.add("cg"); if (!x) e.insertAdjacentHTML("afterbegin", num(m.n)); } else if (m) for (let x = 0; x < ws[k]; x++) els[w0 + x] && els[w0 + x].classList.add("cg"); w0 += ws[k]; });
+    return { ops, cover, you: y, ans: box.innerHTML, P, S, src };
+  }
+  const plainP = p => p.raw.replace(/[。、]/g, ""), jp1 = s => say({ jp: s }), COUNTED = /(ぐらい|くらい|[0-9０-９一二三四五六七八九十]+(分|時間|日|週間|か月|年|円|人|枚|本|冊|台|個|つ|回|度|杯|匹))$/;
+  // One short line and one fuller reason for each difference. old: reasons already worked out, used where they're about the same part.
+  function told(d, old) {
+    const { P, src } = d, n = src.length, pick = (k, kinds) => { const x = old.find(x => !x.soft && !x.ok && !x.taken && x.ph === P[k].full && kinds.includes(x.k)); if (x) x.taken = 1; return x; }, mean = k => { const g = gloss(src[k], k, src); return g; }, short = k => { const m = String(mean(k)).replace(/<[^>]+>/g, "").match(/“([^”]+)”/); return m ? ` <small>“${esc(m[1])}”</small>` : ""; }, dot = g => g ? g + (/[.”]$/.test(g) && !/”$/.test(g) ? "" : ".") : "";
+    const subs = d.ops.filter(o => o.t === "sub" || o.t === "xpart" || (o.t === "part" && o.got)), loose = o => { const own = old.filter(x => !x.soft && !x.ok && !x.taken && !x.ph && ((x.k === "end" && o.r && o.r[o.r.length - 1].k === n - 1) || (subs.length === 1 && subs[0] === o && /^(adj|rel|exist|count|cond|dem|form|q)$/.test(x.k)))); own.forEach(x => x.taken = 1); return own; };
+    return d.ops.map(o => { let s, t, k = "word", tag; const own = loose(o);
+      if (o.t === "swap") { const [a, b] = [o.a, o.b].sort((x, y) => x.k - y.k), body = p => p.tail ? p.raw.slice(0, -p.tail.length) : p.raw; s = `Swap ${jp1(body(o.a))} and ${jp1(body(o.b))}`; k = "order";
+        const mid = P.slice(a.k, b.k).every(p => p.tail === "の"); const sEnd = Math.max(o.a.at[1], o.b.at[1]), sBeg = Math.min(o.a.at[0], o.b.at[0]);
+        t = mid ? `With の, the last noun is the main one and the rest describes it. You said ${q(d.S.slice(sBeg, sEnd))}, so the main thing is ${jp1(body(a))}${short(a.k)}. Here it should be ${jp1(body(b))}${short(b.k)}: ${jp1(P.slice(a.k, b.k).map(plainP).join("") + body(b))}.` : `${o.a.k === n - 1 || o.b.k === n - 1 ? "The verb or です part comes last in Japanese. " : ""}Each one is in the other's place. The answer has ${jp1(plainP(a))} first and ${jp1(plainP(b))} after it.`; }
+      else if (o.t === "move") { const nx = P[o.p.k + 1], last = o.p.k === n - 1; s = last ? `Put ${jp1(plainP(o.p))} at the end` : `Move ${jp1(plainP(o.p))} before ${jp1(plainP(nx))}`; k = "order"; t = last ? `The verb or です part comes last in Japanese.` : o.p.tail === "の" || !o.p.tail ? `${jp1(plainP(o.p))} goes straight before the word it describes.` : `The answer has it in a different place.`; }
+      else if (o.t === "xpart") { const c = COUNTED.test(o.p.full); s = `Take out ${q(o.got)} after ${jp1(plainP(o.p))}`; k = "add"; t = c ? `Amounts and lengths of time go straight before the verb, with no particle: ${jp1(plainP(o.p))} + verb.` : o.got === "に" && /(昨日|きのう|今日|きょう|明日|あした|毎.|朝|夜|晩|今|先週|来週|去年|来年|今年|いつも|今朝|今晩)$/.test(o.p.full) ? `Words like きのう, 毎日 and 来週 don't take に. Only clock times, dates and days do.` : o.got === "の" ? `の only goes between two nouns, not after an adjective or verb.` : `${q(o.got)} isn't needed here.`; }
+      else if (o.t === "part") { const p = o.p, x = pick(p.k, ["part"]), stem = p.raw.slice(0, -p.tail.length), why = role(o.want, stem, src.slice(p.k + 1)); k = "part"; tag = `p:${o.got || "-"}>${o.want}`; s = o.got ? `${q(o.got)} → ${q(o.want)} after ${jp1(stem)}` : `Add ${q(o.want)} after ${jp1(stem)}`; t = x ? x.t.replace(/^<b lang="ja">[^<]*<\/b> → <b lang="ja">[^<]*<\/b>: /, "").replace(/^You left out .*?after .*?<\/span>\. /, "") : `${why}${o.got && PAIR[o.got + o.want] ? " " + PAIR[o.got + o.want] : ""}`; }
+      else if (o.t === "miss") { const l = o.r, x = l.length === 1 && pick(l[0].k, ["miss", "end"]); k = x && x.k === "end" ? "end" : "miss"; tag = x ? x.tag : undefined; s = `Add ${jp1(l.map(plainP).join(" "))}${l.length === 1 ? short(l[0].k) : ""}`; t = x && x.k === "end" ? x.t : l.map(p => mean(p.k) ? `${jp1(plainP(p))}: ${dot(mean(p.k))}` : "").filter(Boolean).join(" "); l.forEach(p => pick(p.k, ["miss", "word", "part", "form"])); }
+      else if (o.t === "extra") { s = `Take out ${q(o.g.s)}`; k = "add"; const w = look(o.g.s); t = /^(です|だ)$/.test(o.g.s) ? `${q(o.g.s)} isn't needed after a verb or on top of the ending you already have.` : w ? `${q(o.g.s)} means “${first(w.en)}”, and the answer doesn't need it.` : `It isn't in the answer.`; }
+      else { const l = o.r, xs = l.map(p => pick(p.k, ["end", "form", "sound", "word", "part", "miss"]) || pick(p.k, ["word", "part"])).filter(Boolean), want = l.map(plainP).join(" "); s = `${q(o.g.s)} → ${jp1(want)}`; const x = xs[0]; if (x) { k = x.k; tag = x.tag; } t = xs.filter(x => !/^You said <b[^>]*>[^<]*<\/b> where the answer has/.test(x.t) && !/^You left out/.test(x.t)).map(x => x.t).join(" ") || l.map(p => mean(p.k) ? `${jp1(plainP(p))}: ${dot(mean(p.k))}` : "").filter(Boolean).join(" "); }
+      if (own.length) { k = own[0].k; tag = own[0].tag; t = own.map(x => x.t).join(" "); }
+      return { n: o.n, s, t: t || "", k, tag }; });
+  }
+  function compare(list, said, target, used) {
+    try {
+      const l0 = target.trim().replace(/、(?=\S)/g, "、 ").split(/\s+/), d = diff(said, used.replace(/、(?=\S)/g, "、 "), l0); if (l0.length < 2 || !d.ops.length) return list;
+      const sure = (d.cover >= .45 && d.ops.length <= 5 || d.ops.length < 3 && d.cover > .2) && !(d.ops.length > 1 && list.some(x => /^(q|dem)$/.test(x.k) && !x.soft && /(it points|it stands|by itself)/.test(x.t))), big = x => /^(q|dem|adj|rel|exist|count|cond|pattern|pat|end)$/.test(x.k);
+      // Without a good match only the two lines are shown, above the reasons already found.
+      if (!sure) { list.cmp = { you: d.S ? esc(d.S) : "", ans: d.ans.replace(/<i>\d+<\/i>/g, "").replace(/ cg/g, ""), n: 0 }; return list; }
+      const pts = told(d, list), rest = list.filter(x => !x.taken && (x.soft || x.ok || (big(x) && !x.ph) || (big(x) && !pts.some(p => p.t === x.t) && x.k !== "end")));
+      const out = pts.concat(rest); out.cmp = { you: d.you, ans: d.ans, n: pts.length }; return out;
+    } catch (e) { return list; }
+  }
+  // One slipped letter in a longer word is a typo, not a mistake, as long as it didn't make a different word.
+  // Only names, nouns and the like: in a verb or a particle, one letter is the grammar. Dictation and word cards stay strict.
+  const PAIRS2 = /^(びよういん|びょういん|おばさん|おばあさん|おじさん|おじいさん|しゅじん|しゅうじん)$/;
+  const slip1 = (a, b) => { if (a === b || Math.abs(a.length - b.length) > 1) return false; let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; const x = a.slice(i), y = b.slice(i); return x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1) || (x.length > 1 && x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2)); };
+  function typos(said, target) {
+    let S = bare(said); const notes = []; let sc = JP.check(S, target).score;
+    target.trim().split(/\s+/).forEach(p => {
+      const raw = p.replace(/[。、？！「」]/g, ""), t = tailOf(raw), word = (t ? raw.slice(0, -t.length) : raw).replace(/(です|でした)(か|ね|よ)*$/, ""), w = look(word), k = kana(word), b = bare(word);
+      if (k.length < 4 || (w && w.v) || (!w && !/[一-鿿ァ-ヶ]/.test(b)) || /[0-9]/.test(b) || /(ます|ました|ません|ましょう|たい|ない|て|で|た)$/.test(k) || PAIRS2.test(k) || S.includes(b) || hira(S).includes(k)) return;
+      let best = null; const H = hira(S);
+      for (let n = k.length - 1; n <= k.length + 1; n++) for (let i = 0; i + n <= S.length; i++) { const h = H.slice(i, i + n); if (/[一-鿿0-9]/.test(h) || (h[0] !== k[0] && h[n - 1] !== k[k.length - 1]) || !slip1(h, k) || look(h) || PAIRS2.test(h)) continue; const S2 = S.slice(0, i) + b + S.slice(i + n), v = JP.check(S2, target).score + (h[0] === k[0]) * .001 + (h[n - 1] === k[k.length - 1]) * .001; if (v > sc && (!best || v > best.v)) best = { v, S2, was: S.slice(i, i + n) }; }
+      if (best) { S = best.S2; sc = JP.check(S, target).score; notes.push({ was: best.was, b, t: `Small typo: you wrote ${q(best.was)}, and it's ${say({ jp: word })}${hira(bare(word)) === k ? "" : ` (${q(JP.kana(word))})`}. It isn't counted against you.` }); }
+    });
+    return notes.length ? { said: S, notes } : null;
+  }
   function typed(said, target, o) {
     o = o || {}; said = trim(said); if (!said) return [];
-    if (o.exact) return sentence(said, target, o).map(x => x.k && !x.soft && !x.ok ? x : x.ok ? `You have all the right words, but the recording has them in a different order.` : x.soft ? x.ex || x.t : x);
+    const ty = !o.exact && !o.fixed && typos(said, target);
+    if (ty) { const c = JP.check(ty.said, target), l = c.score > .999 && !c.extra ? [] : typed(ty.said, target, Object.assign({}, o, { fixed: 1 })), out = l.concat(ty.notes.map(x => ({ soft: 1, t: x.t })));
+      if (l.cmp) { out.cmp = l.cmp; ty.notes.forEach(x => { out.cmp.you = out.cmp.you.replace(esc(x.b), `<span class="ty">${esc(x.was)}</span>`); }); } return !l.length && !(c.score > .999 && !c.extra) ? [] : out; }
+    if (o.exact) return compare(sentence(said, target, o).map(x => x.k && !x.soft && !x.ok ? x : x.ok ? `You have all the right words, but the recording has them in a different order.` : x.soft ? { t: x.ex || x.t, k: "note" } : x), said, target, target);
     target = target.replace(/、(?=\S)/g, "、 ");
     const tn = turned(said, target); if (tn) return tn;
     const a = adapt(said, target, o.en); let l = sentence(said, a.target, o); if (!l.length || l.every(x => x.ok || x.soft)) return l.concat(a.notes);
@@ -382,7 +482,7 @@
       && !(has1("exist") && /^(いま|あり)/.test(x.ph || "")) && !(has1("cond") && (x.k === "word" || x.k === "form")) && !(has1("pattern") && (x.k === "end" || (x.k === "miss" && /^(こと|なり|いけ|いい|くださ|しま|おき|い[まる]|くれ|もら|あげ|かも|しれ|思|ほう|いただ)/.test(x.ph || "")))));
     const all = b.concat(l), out = all.filter(x => !x.soft).slice(0, 4);
     if (o.p && o.p.f && (l.some(x => x.k === "form" || x.k === "end") || has1("pattern"))) out.push({ k: "pat", t: `How to make ${say({ jp: o.p.t })}: ${say({ jp: o.p.f.length < 110 ? o.p.f.replace(/ ; /g, "; ") : o.p.f.split(" ; ")[0] })}.` });
-    return out.concat(all.filter(x => x.soft), a.notes).slice(0, 6);
+    return compare(out.concat(all.filter(x => x.soft), a.notes).slice(0, 6), said, target, a.target);
   }
   // What separates two particles that are easy to mix up: said + needed.
   const PAIR = { "がは": "が would single it out as new information: “X is the one that …”.", "はが": "は would make it the topic you're talking about, not what the verb or adjective points to.", "にで": "に is for where something is or where it's going, not where an action happens.", "でに": "で is for where an action happens. に is for where something is, or where it ends up.", "をが": "を is only for something an action is done to.", "がを": "が would make it the one doing the action.", "をに": "を would make it the thing the action is done to.", "にを": "に would make it a target or a destination.", "とや": "と gives a complete list. や means there are others too.", "やと": "や means there are others too. と gives the complete list.", "までまでに": "まで means the action continues until then. までに is a deadline.", "までにまで": "までに is a deadline. まで means the action continues until then.", "はを": "は would make it the topic, or contrast it with something else.", "をは": "を would make it the thing the verb acts on.", "へで": "へ is only for a direction of movement.", "でへ": "で is for where an action happens, not where you're heading.", "をへ": "を is for what the verb acts on. A destination takes へ or に.", "のな": "の links nouns.", "とに": "と would mean doing it together with them.", "はに": "は alone doesn't show that it's a place, time or target.", "にと": "に would make them the target, not your companion." };
@@ -397,7 +497,7 @@
     if (sorted) { const lastP = ps[ps.length - 1], endsRight = all.endsWith(JP.normRec(bare(lastP.src))) || all.endsWith(kana(lastP.src)), free = endsRight && !ps.slice(0, -1).some(p => !(/(は|が|を|に|で|へ|も|から|まで|より)$/.test(bare(p.src)) || /(友達|人|さん|母|父|家族|子ども|だれ|誰|彼|彼女|先生)と$/.test(bare(p.src))) && !/(時|日|月|年|朝|晩|夜|昨日|今日|明日|きのう|あした|きょう|毎.)$/.test(bare(p.src)));
       return [free ? { ok: 1, t: `All the words are right. Japanese lets you move the parts before the verb, so your order is fine too.` } : { k: "order", t: endsRight && /より/.test(bare(target)) ? `The two things being compared are the wrong way round. In ${q("AはBより…")}, A is the one that is “more”. The order is ${say({ jp: target })}` : endsRight ? `You have all the right words, but in a different order. A describing word or の phrase has to come straight before the noun it describes. The order is ${say({ jp: target })}` : `You have all the right words, but the verb or です part has to come last in Japanese. The order is ${say({ jp: target })}` }]; }
     // the ending of the sentence
-    const kS = hira(said).replace(/[\s。、！？!?]/g, ""), eS = endOf(kS), eT = endOf(kana(target)); let endSaid = false;
+    const kS = hira(said).replace(/[\s。、！？!?]/g, ""), real = (e, w) => e && /^ん/.test(e[0]) && !bare(w).includes(e[0]) ? endOf(e[0].slice(1)) : e, eS = real(endOf(kS), said), eT = real(endOf(kana(target)), target); let endSaid = false;
     if (eT && (!eS || eS[0] !== eT[0]) && ps.length && ps[ps.length - 1].miss.length) { endSaid = true; const en = o.en ? ` The English is “${esc(String(o.en).replace(/[.。]$/, ""))}”.` : "";
       if (eS) put("end", `You ended with ${q("〜" + eS[0])}, which is ${esc(eS[1])}. This needs ${q("〜" + eT[0])}, ${esc(eT[1])}.${/^(でした|じゃ|では)/.test(eS[0]) && /^(かった|くな)/.test(eT[0]) ? " It's an い-adjective, so the い itself changes: 〜かったです, 〜くないです, 〜くなかったです." : /^(かった|くな)/.test(eS[0]) && /^(でした|じゃ|では)/.test(eT[0]) ? " It's a な-adjective or a noun, so です changes, not the word." : ""}${en}`, "e:" + endClass(eT[0])); else put("end", `The ending should be ${q("〜" + eT[0])}, ${esc(eT[1])}.${en}`, "e:" + endClass(eT[0])); }
     let ph = ""; const put0 = out.push.bind(out); out.push = x => put0(typeof x === "object" ? Object.assign({ ph }, x) : x);
@@ -445,10 +545,19 @@
 
   // ---------- showing it ----------
   const text = x => typeof x === "string" ? x : x.t;
+  // Whether the fuller reasons start open: as the person last left them.
+  let wide = false; try { wide = localStorage.getItem("jp-why-open") === "1"; } catch (e) {}
+  document.addEventListener("toggle", e => { const d = e.target; if (d.matches && d.matches(".why-w")) { wide = d.open; try { localStorage.setItem("jp-why-open", wide ? "1" : "0"); } catch (x) {} } }, true);
   function html(list, o) {
-    o = o || {}; const more = o.target && (list || []).some(x => x && !x.ok && !x.soft) ? pieces(o.target, o.open) : ""; const l = (list || []).filter(Boolean), ai = !window.APP_STANDALONE && window.CONVO && CONVO.askWhy && o.ask;
+    o = o || {}; const cmp = list && list.cmp, more = o.target && (list || []).some(x => x && !x.ok && !x.soft) ? pieces(o.target, cmp ? false : o.open) : ""; const l = (list || []).filter(Boolean), ai = !window.APP_STANDALONE && window.CONVO && CONVO.askWhy && o.ask;
     if (!l.length && !ai) return "";
-    return `<div class="why">${l.length ? `<b class="why-h">${esc(o.h || "Why")}</b>${l.length > 1 ? `<ul>${l.map(x => `<li>${text(x)}</li>`).join("")}</ul>` : `<p>${text(l[0])}</p>`}` : ""}${more}${ai ? `<button class="lx-play" data-askwhy>Ask Claude why</button><div class="why-ai" role="status"></div>` : ""}</div>`;
+    const ask = ai ? `<button class="lx-play" data-askwhy>Ask Claude why</button><div class="why-ai" role="status"></div>` : "";
+    if (cmp) {
+      const pts = l.filter(x => x.n), rest = l.filter(x => !x.n), one = pts.length === 1 && rest.length < 2, li = x => `<li${x.n ? ` value="${x.n}"` : ' class="nn"'}>${x.n ? `<b class="cmp-n">${x.n}</b>` : ""}<div>${x.n ? `<b>${x.s}</b><p>${x.t}</p>` : `<p>${text(x)}</p>`}</div></li>`;
+      return `<div class="why cmp ${A.S.set.furi === false ? "nofuri" : ""}"><div class="cmp-l"><span>You</span><p lang="ja">${cmp.you}</p></div><div class="cmp-l a"><span>Answer</span><p lang="ja">${cmp.ans}</p></div>
+        ${pts.length ? `<b class="why-h">${pts.length === 1 ? "One thing to fix" : pts.length + " things to fix"}</b>${one ? `<ol class="cmp-f full">${l.map(li).join("")}</ol>` : `<ol class="cmp-f">${pts.map(x => `<li value="${x.n}"><b class="cmp-n">${x.n}</b><div>${x.s}</div></li>`).join("")}</ol><details class="why-d why-w"${wide ? " open" : ""}><summary>Why</summary><ol class="cmp-f full">${l.map(li).join("")}</ol></details>`}` : `<b class="why-h">${esc(o.h || "Why")}</b><ol class="cmp-f full">${l.map(li).join("")}</ol>`}${more}${ask}</div>`;
+    }
+    return `<div class="why">${l.length ? `<b class="why-h">${esc(o.h || "Why")}</b>${l.length > 1 ? `<ul>${l.map(x => `<li>${text(x)}</li>`).join("")}</ul>` : `<p>${text(l[0])}</p>`}` : ""}${more}${ask}</div>`;
   }
   // Wires the Ask Claude button. a = {target, said, en, task}; onOK runs if Claude says the answer is fine.
   function wire(root, a, onOK) {
@@ -457,7 +566,15 @@
       CONVO.askWhy(a).then(r => { if (!r) { o.innerHTML = `<p class="note">Claude isn't available right now.</p>`; b.disabled = false; return; } b.hidden = true; o.innerHTML = `<p><b>${r.ok ? "Claude: your answer is fine." : "Claude:"}</b> ${esc(r.why)}</p>${r.says ? `<p><b>What yours says:</b> ${esc(r.says)}</p>` : ""}${r.points && r.points.length ? `<ol class="why-steps">${r.points.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}${r.better ? "<p><b>Your sentence, fixed:</b></p>" : ""}${r.better ? `<p lang="ja">${ruby(r.better)}</p>` : ""}${r.tip ? `<p><b>Next time:</b> ${esc(r.tip)}</p>` : ""}${r.ok && onOK ? `<button class="lx-play" data-okwhy>Count it as right</button>` : ""}`; const k = o.querySelector("[data-okwhy]"); if (k) k.onclick = () => { onOK(); k.textContent = "Now tap Got it"; k.disabled = true; }; })
         .catch(() => { o.innerHTML = `<p class="note">Claude couldn't check this one. Try again in a minute.</p>`; b.disabled = false; }); };
   }
-  document.head.insertAdjacentHTML("beforeend", `<style id="why-css">.why{margin:10px 0 2px;padding:10px 12px;border-left:4px solid var(--shu);background:var(--panel);border-radius:0 10px 10px 0;font-size:15.5px;line-height:1.55;max-width:62ch}.why-d{margin-top:10px}.why-d summary{font-weight:700;font-size:14px;cursor:pointer;min-height:32px;display:flex;align-items:center;gap:6px;list-style:none}.why-d summary::-webkit-details-marker{display:none}.why-d summary::before{content:"▸";color:var(--shu)}.why-d[open] summary::before{content:"▾"}.why-d dl{margin:4px 0 0;display:grid;gap:8px}.why-d dt{font-weight:700;font-size:17px}.why-d dd{margin:-6px 0 0;color:var(--mute);font-size:14.5px}.why-steps{margin:8px 0 0;padding-left:18px;display:grid;gap:8px}.whyw,.why{grid-column:1/-1}.whyw{width:100%}.whyw .why{max-width:none}.why.good{border-left-color:var(--ok)}.why-h{display:block;font-size:14px;margin-bottom:2px}.why p{margin:0}.why ul{margin:2px 0 0;padding-left:18px;display:grid;gap:6px}.why [lang=ja]{font-family:var(--jp)}.why .lx-play{margin:8px 0 0}.why-ai p{margin:8px 0 0}.lx-fb .why{background:var(--bg)}.qfb .why{background:var(--bg)}</style>`);
+  document.head.insertAdjacentHTML("beforeend", `<style id="why-css">.why{margin:10px 0 2px;padding:10px 12px;border-left:4px solid var(--shu);background:var(--panel);border-radius:0 10px 10px 0;font-size:15.5px;line-height:1.55;max-width:62ch}.why-d{margin-top:10px}.why-d summary{font-weight:700;font-size:14px;cursor:pointer;min-height:32px;display:flex;align-items:center;gap:6px;list-style:none}.why-d summary::-webkit-details-marker{display:none}.why-d summary::before{content:"▸";color:var(--shu)}.why-d[open] summary::before{content:"▾"}.why-d dl{margin:4px 0 0;display:grid;gap:8px}.why-d dt{font-weight:700;font-size:17px}.why-d dd{margin:-6px 0 0;color:var(--mute);font-size:14.5px}.why-steps{margin:8px 0 0;padding-left:18px;display:grid;gap:8px}.whyw,.why{grid-column:1/-1}.whyw{width:100%}.whyw .why{max-width:none}.why.good{border-left-color:var(--ok)}.why-h{display:block;font-size:14px;margin-bottom:2px}.why p{margin:0}.why ul{margin:2px 0 0;padding-left:18px;display:grid;gap:6px}.why [lang=ja]{font-family:var(--jp)}.why .lx-play{margin:8px 0 0}.why-ai p{margin:8px 0 0}.lx-fb .why{background:var(--bg)}.qfb .why{background:var(--bg)}
+.cmp{padding:12px 14px}.cmp-l{display:grid;grid-template-columns:58px minmax(0,1fr);gap:8px;align-items:baseline}.cmp-l>span{font-size:13px;font-weight:700;color:var(--mute)}.cmp-l>p{font-size:20px;line-height:1.95;overflow-wrap:anywhere}@media(max-width:600px){.cmp-l{grid-template-columns:minmax(0,1fr);gap:0}}.cmp-l.a>p{word-break:keep-all}.cmp-f:not(:has(.cmp-n)) li.nn{padding-left:0}.cmp-l.a{border-top:1.5px solid var(--line);margin-top:6px;padding-top:6px}.cmp-l.a>span{color:var(--ok)}
+.cmp-l i,.cmp-n{display:inline-grid;place-items:center;min-width:17px;height:17px;border-radius:50%;background:var(--shu);color:var(--bg);font:700 11.5px/1 system-ui,sans-serif;vertical-align:.18em;margin:0 3px 0 1px}.cmp-l.a i{background:var(--ok)}
+.cm{border-radius:6px;padding:2px 4px 2px 2px;background:color-mix(in srgb,var(--shu) 17%,transparent);font-weight:700}.cm.x{text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:var(--shu)}.cm.x i{text-decoration:none}.cm.m{border:1.5px dashed var(--shu);background:none;padding:2px 12px 2px 3px;margin:0 2px}
+.tapw.cg{background:color-mix(in srgb,var(--ok) 18%,transparent);font-weight:700;padding:2px 4px 2px 2px}
+.cmp .why-h{margin:12px 0 6px}.cmp-f{list-style:none;margin:0;padding:0;display:grid;gap:8px}.cmp-f li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:6px;align-items:baseline;font-size:17px;line-height:1.6}.cmp-f li.nn{grid-template-columns:minmax(0,1fr);padding-left:28px}.cmp-f small{font-size:14px;color:var(--mute)}.cmp-f.full p{font-size:15.5px;color:var(--ink);font-weight:400;line-height:1.55}.cmp-f .cmp-n{margin:0;min-width:20px;height:20px}.cmp-f.full{gap:12px;margin-top:4px}
+.cmp .ty{text-decoration:underline dotted;text-underline-offset:4px;text-decoration-color:var(--mute)}
+.cmp.nofuri rt{display:none}
+.lx-fb:has(.cmp)>:is(.said,.was,.what,.sent,.lab.ls){display:none}.res:has(.cmp) :is(.ans,.heard){display:none}.res:has(.cmp) .whyw{order:-1}.res:has(.cmp) .grades{order:1}</style>`);
   // ---------- tap a word in a transcript ----------
   const cutUp = t => String(t).replace(/([、。？！…」]+)(?=[^、。？！…」\s])/g, "$1 ").trim().split(/\s+/);
   const lone = p => p.replace(/^[「（]+|[、。？！…」）]+$/g, "");
